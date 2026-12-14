@@ -10,7 +10,6 @@ import android.text.*;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
-import android.webkit.*;
 import android.widget.*;
 import java.io.*;
 import java.net.*;
@@ -30,14 +29,14 @@ public final class MainActivity extends Activity {
     private Button release,connect,theme;
     private int selected=0,source=0;
     private volatile ChatLink link;
-    private boolean waiting,online;
+    private boolean online,active,scheduled;
     private String retryCode;
     private int attempts;
-    private WebView web;
     private LinearLayout content;
     private final Runnable retry=new Runnable(){public void run(){if(retryCode!=null&&link==null)join(retryCode);}};
-    private final Runnable updates=new Runnable(){public void run(){checkRelease();ui.postDelayed(this,21600000);}};
+    private final Runnable updates=new Runnable(){public void run(){checked=SystemClock.elapsedRealtime();checkRelease();ui.postDelayed(this,21600000);}};
     private final Runnable expire=new Runnable(){public void run(){render();}};
+    private final Runnable refresh=()->{scheduled=false;if(active)render();};
     private int px(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setCornerRadius(px(radius));d.setColor(color);return d;
@@ -74,10 +73,10 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        release=button("2.2.0",false,v->openRelease());
+        release=button("2.2.1",false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);
         content=layout(false);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
-        status=label("Android  •  Aynı ağdaki bilgisayara bağlan",13,MUTE,false);
+        status=label("PC sohbeti  •  Bağlantı bekleniyor",13,MUTE,false);
         content.addView(status);gap(content,10);
         LinearLayout row=layout(true);
         code=new EditText(this);
@@ -107,9 +106,6 @@ public final class MainActivity extends Activity {
         scroll=new ScrollView(this);scroll.setFillViewport(true);stream=layout(false);
         scroll.addView(stream,new ScrollView.LayoutParams(-1,-2));content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         gap(content,10);
-        LinearLayout live=layout(true);
-        live.addView(button("Lumni’yi aç ↗",false,v->platform("https://app.lumni.live/")),weight());gap(live,8);
-        live.addView(button("TikTok LIVE ↗",false,v->platform("https://www.tiktok.com/live")),weight());content.addView(live);
         render();
     }
     private void toggle(){
@@ -122,13 +118,13 @@ public final class MainActivity extends Activity {
     private void stop(){
         ui.removeCallbacks(retry);retryCode=null;
         ChatLink old=link;link=null;if(old!=null)old.close();
-        waiting=online=false;connect.setText("Bağlan");code.setEnabled(true);code.setHint("PC’deki bağlantı kodu");
+        online=false;connect.setText("Bağlan");code.setEnabled(true);code.setHint("PC’deki bağlantı kodu");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     private void join(String data){
         if(link!=null)return;
         ChatLink c=new ChatLink();link=c;connect.setText("Ayır");code.setEnabled(false);
-        status.setText("Bağlanıyor…");waiting=true;
+        status.setText("Bağlanıyor…");
         new Thread(()->{
             try{
                 c.open(data);
@@ -143,7 +139,7 @@ public final class MainActivity extends Activity {
                     link=null;
                     if((online||attempts>0)&&attempts<4&&retryCode!=null){
                         attempts++;status.setText("Ağ kesildi. Yeniden bağlanıyor…");ui.postDelayed(retry,2000L*attempts);
-                    }else{stop();status.setText("Bağlanamadı. Kodu, Wi-Fi ağını ve PC’yi kontrol et.");}
+                    }else{stop();rows.clear();render();status.setText("Bağlanamadı. Kodu, Wi-Fi ağını ve PC’yi kontrol et.");}
                 });
             }
         },"chat").start();
@@ -151,7 +147,7 @@ public final class MainActivity extends Activity {
     private void receive(JSONObject obj){
         String t=obj.optString("type");
         if(t.equals("init")){
-            online=true;attempts=0;waiting=false;status.setText("●  Canlı  ·  Şifreli yerel bağlantı");
+            online=true;attempts=0;status.setText("●  Canlı  ·  Şifreli yerel bağlantı");
             code.setText("");code.setHint("Bilgisayar bağlı");
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
@@ -161,10 +157,12 @@ public final class MainActivity extends Activity {
             if(list!=null)for(int i=0;i<list.length();i++)if(list.optJSONObject(i)!=null)rows.add(list.optJSONObject(i));
         }
         while(rows.size()>50)rows.remove(0);
-        if(!t.equals("style"))render();
+        if(t.equals("rows")){
+            if(active&&!scheduled){scheduled=true;ui.postDelayed(refresh,180);}
+        }else if(!t.equals("style")&&active)render();
     }
     private void render(){
-        ui.removeCallbacks(expire);
+        ui.removeCallbacks(expire);ui.removeCallbacks(refresh);scheduled=false;
         long now=System.currentTimeMillis(),next=Long.MAX_VALUE;
         stream.removeAllViews();
         stream.setGravity(rows.isEmpty()?Gravity.CENTER:Gravity.BOTTOM);
@@ -189,39 +187,13 @@ public final class MainActivity extends Activity {
         if(next!=Long.MAX_VALUE)ui.postDelayed(expire,next+15);
         if(stream.getChildCount()==0){
             stream.setGravity(Gravity.CENTER);
-            TextView t=label(online?"Yeni mesajları bekliyorum":"Sohbetini cebine al",21,MINT,true);
+            TextView t=label(online?"Yeni mesajları bekliyorum":"Bilgisayarını bağla",21,MINT,true);
             t.setGravity(Gravity.CENTER);stream.addView(t);gap(stream,10);
-            TextView help=label(online?"PC’de yayın odanı veya TikTok kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nPC olmadan aşağıdaki düğmelerle platformların kendi yayın sayfalarını açabilirsin.",15,MUTE,false);
+            TextView help=label(online?"PC’de yayın odanı veya TikTok kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nLumni ve TikTok mesajları bilgisayardan gelir. Kodunu paylaşma.",15,MUTE,false);
             help.setGravity(Gravity.CENTER);help.setPadding(px(12),0,px(12),0);stream.addView(help);
         }
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
-    private void platform(String url){
-        if(web!=null)return;
-        content.setVisibility(View.GONE);
-        LinearLayout frame=layout(false);
-        frame.addView(button("‹  Sohbete dön",true,v->hideSite()));
-        web=new WebView(this);
-        WebSettings options=web.getSettings();options.setJavaScriptEnabled(true);options.setDomStorageEnabled(true);
-        options.setAllowContentAccess(false);options.setAllowFileAccess(false);options.setMixedContentMode(WebSettings.MIXED_CONTENT_NEVER_ALLOW);
-        options.setMediaPlaybackRequiresUserGesture(true);
-        android.webkit.CookieManager.getInstance().setAcceptThirdPartyCookies(web,false);
-        web.setWebViewClient(new WebViewClient(){
-          public boolean shouldOverrideUrlLoading(WebView v,WebResourceRequest r){
-            Uri u=r.getUrl();String h=u.getHost();
-            return !"https".equals(u.getScheme())||h==null||!(h.equals("app.lumni.live")||h.equals("lumni.live")||h.equals("tiktok.com")||h.endsWith(".tiktok.com"));
-          }
-        });
-        frame.addView(web,new LinearLayout.LayoutParams(-1,0,1));
-        root.addView(frame,new LinearLayout.LayoutParams(-1,0,1));
-        web.loadUrl(url);
-    }
-    private void hideSite(){
-        if(web==null)return;
-        ViewGroup frame=(ViewGroup)web.getParent();frame.removeView(web);root.removeView(frame);
-        web.stopLoading();web.destroy();web=null;content.setVisibility(View.VISIBLE);
-    }
-    @Override public void onBackPressed(){if(web!=null)hideSite();else super.onBackPressed();}
     private void openRelease(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SITE)));}
         catch(Exception e){Toast.makeText(this,"Tarayıcı açılamadı",Toast.LENGTH_LONG).show();}
@@ -252,7 +224,15 @@ public final class MainActivity extends Activity {
         },"version").start();
     }
     private long checked;
-    protected void onStart(){super.onStart();if(checked==0||System.currentTimeMillis()-checked>=21600000){checked=System.currentTimeMillis();updates.run();}else ui.postDelayed(updates,Math.min(21600000,21600000-System.currentTimeMillis()+checked));}
-    protected void onStop(){ui.removeCallbacks(updates);super.onStop();}
-    protected void onDestroy(){stop();hideSite();ui.removeCallbacksAndMessages(null);super.onDestroy();}
+    protected void onStart(){
+        super.onStart();active=true;render();
+        long elapsed=SystemClock.elapsedRealtime()-checked;
+        if(checked==0||elapsed>=21600000)updates.run();
+        else ui.postDelayed(updates,21600000-elapsed);
+    }
+    protected void onStop(){
+        active=false;scheduled=false;ui.removeCallbacks(refresh);
+        ui.removeCallbacks(expire);ui.removeCallbacks(updates);super.onStop();
+    }
+    protected void onDestroy(){stop();ui.removeCallbacksAndMessages(null);super.onDestroy();}
 }

@@ -1,4 +1,4 @@
-ORTAK CHAT 2.2  |  Windows x64
+ORTAK CHAT 2.2.1  |  Windows x64
 Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
 
 İLK AÇILIŞ
@@ -73,8 +73,8 @@ Telefon bağlantısı varsayılan olarak kapalıdır. Etkinleştirdiğinde yaln�
 seçtiğin özel ağdaki TCP 4851 üzerinde bir telefona salt okunur sohbet
 aktarılır. Kodu kimseyle paylaşma. Kod yerel adres ve geçici anahtar içerir.
 OBS URL’sine veya kaynak dosyalarına bu bilgiler yazılmaz. Ayar paneli
-ağa açılmaz. Sohbet telefonun belleğindedir. Bilgisayar olmadan telefon
-düğmeleri platformların kendi yayın sayfalarını açar. Birleşik akış PC ister.
+ağa açılmaz. Sohbet telefonun belleğindedir. Telefon yalnızca bilgisayardan
+gelen sohbeti görüntüler. Yayın bağlantılarını PC üzerinden yönet.
 
 GÜNCELLEME
 
