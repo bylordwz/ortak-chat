@@ -86,7 +86,8 @@ for(const [key,title] of Object.entries(themeNames)){
 for(const k of ['width','height']){
  const field=$(k);
  field.onchange=()=>{
-  const n=field.value===''?config[k]:Math.max(Number(field.min),Math.min(Number(field.max),Math.round(field.valueAsNumber)));
+  const raw=field.valueAsNumber;
+  const n=Number.isFinite(raw)?Math.max(Number(field.min),Math.min(Number(field.max),Math.round(raw))):config[k];
   field.value=n;change({[k]:n});
  };
  field.onkeydown=e=>{if(e.key==='Enter')field.blur();};
@@ -123,7 +124,7 @@ $('clear').onclick=async()=>{
 function state(s){
  $('status').className='status '+(s.outputs?'ok':'');
  $('status').textContent=s.outputs?s.outputs+' tarayıcı kaynağı bağlı':'Kaynak bekleniyor';
- $('lmState').textContent=({off:'Kapalı',open:'Oda bekleniyor',live:'Mesaj alındı'})[s.room];
+ $('lmState').textContent=({off:'Kapalı',open:'Oda bekleniyor',room:'Odada · Bağlı',live:'Odada · Canlı'})[s.room]||'Kapalı';
  $('ttState').textContent=Object.entries(s.tiktok).map(([n,v])=>'@'+n+' · '+({waiting:'Bağlanıyor',offline:'Yayın bekleniyor',live:'Bağlı',error:'Bağlantı hatası'})[v]).join('   ');
 }
 eventSource.onmessage=e=>{

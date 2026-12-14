@@ -160,7 +160,8 @@ namespace OrtakChat {
     ["sade"]=new[]{"#121921","#E2C6FF","#8AFFE6","#FFFFFF"}
   };
   Border Card(ChatRow r) {
-    var pal=colors[look.theme];bool lumni=r.platform=="lumni",light=look.theme=="kagit"||look.theme=="seker";
+    if(!colors.TryGetValue(look.theme??"",out var pal))pal=colors["gece"];
+    bool lumni=r.platform=="lumni",light=look.theme=="kagit"||look.theme=="seker";
     var accent=ColorBrush(r.kind=="gift"?(light?"#803900":"#FFC756"):pal[lumni?1:2]);
     var box=new Border {Margin=new Thickness(1,0,1,4),Padding=new Thickness(9,6,9,6),
       CornerRadius=new CornerRadius(look.theme=="terminal"?0:look.theme=="seker"?15:7),
@@ -183,7 +184,7 @@ namespace OrtakChat {
   void Redraw(){Chat.Children.Clear();if(WindowState!=WindowState.Minimized)Append(rows);}
   void ShowState(){
     if(toast.IsEnabled)return;
-    var lm=state.room=="off"?"Kapalı":state.room=="live"?"Mesaj geldi":"Açık";
+    var lm=state.room=="off"?"Kapalı":state.room=="live"?"Canlı":state.room=="room"?"Odada":"Oda bekleniyor";
     var tt=state.tiktok.Count==0?"Kapalı":state.tiktok.Values.Contains("live")?"Canlı":"Bekliyor";
     Info.Text=locked?"Kilit açık  •  Geri dönmek için F8":"Lumni "+lm+"   ·   TT "+tt+"   ·   OBS "+state.outputs;
     Detach.Visibility=room==null?Visibility.Collapsed:Visibility.Visible;
@@ -191,9 +192,12 @@ namespace OrtakChat {
   void Notify(string t){toast.Stop();Info.Text=t;toast.Start();}
   void OpenRoom(object s,RoutedEventArgs e){
     if(room==null){
-      room=new RoomWindow(this);room.Show();room.Begin();
+      room=new RoomWindow(this);room.Show();Send(new{type="room",value="open"});room.Begin();
     }else{room.Show();room.WindowState=WindowState.Normal;room.Activate();}
     ShowState();
+  }
+  internal void RoomFailed(){
+    var r=room;room=null;r?.Release();Send(new{type="room",value="off"});ShowState();
   }
   void Disconnect(object s,RoutedEventArgs e){
     var r=room;room=null;r?.Release();Send(new {type="room",value="off"});ShowState();

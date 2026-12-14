@@ -3,8 +3,9 @@
 const os=require('node:os'),net=require('node:net'),crypto=require('node:crypto');
 const alphabet='0123456789ABCDEFGHJKMNPQRSTVWXYZ';
 function lan(a){
- const [x,y]=a.split('.').map(Number);
- return net.isIPv4(a)&&(x===10||(x===192&&y===168)||(x===172&&y>=16&&y<=31));
+ const ip=typeof a==='string'?a.replace(/^::ffff:/i,''):'';
+ const [x,y]=ip.split('.').map(Number);
+ return net.isIPv4(ip)&&(x===10||(x===192&&y===168)||(x===172&&y>=16&&y<=31));
 }
 function adapters(){
  return Object.entries(os.networkInterfaces()).flatMap(([name,ips])=>ips.filter(i=>!i.internal&&lan(i.address)).map(i=>({name,address:i.address})))

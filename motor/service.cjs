@@ -99,7 +99,7 @@ function update(raw) {
   const next = clean({...settings,...raw});
   fs.mkdirSync(configDir,{recursive:true});
   fs.writeFileSync(file+'.tmp',JSON.stringify(next),'utf8');
-  fs.renameSync(file+'.tmp',file);
+  try { fs.renameSync(file+'.tmp',file); } catch { fs.copyFileSync(file+'.tmp',file); try{fs.unlinkSync(file+'.tmp');}catch{} }
   const changed = next.tiktok.join(',')!==settings.tiktok.join(',');
   settings=next;
   if (changed) {
@@ -145,7 +145,8 @@ const server=http.createServer(async(req,res)=>{
     return;
   }
   if(req.method==='POST' && ['/save','/clear','/test'].includes(p)) {
-    if(req.headers.origin!==origin || req.headers['content-type']!=='application/json')return fail(403);
+    const ct=(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
+    if(req.headers.origin!==origin || ct!=='application/json')return fail(403);
     try {
       const chunks=[];
       let size=0;
@@ -181,7 +182,7 @@ input.on('line',line=>{
     }
     if(cmd.type==='pair'&&mobile&&Number.isInteger(cmd.index))mobile.start(cmd.index);
     if(cmd.type==='unpair'&&mobile){mobile.stop();mobile=null;}
-    if(cmd.type==='room' && ['off','open','live'].includes(cmd.value)) {
+    if(cmd.type==='room' && ['off','open','room','live'].includes(cmd.value)) {
       if(room!==cmd.value) {room=cmd.value;status();}
     }
     if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'lumni'});

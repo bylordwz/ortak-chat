@@ -158,6 +158,7 @@ namespace OrtakChat {
    if(checking){if(manual)Notify("Denetim sürüyor…");return;}
    checking=true;
    try{
+    ServicePointManager.SecurityProtocol|=SecurityProtocolType.Tls12;
     var req=(HttpWebRequest)WebRequest.Create("https://api.github.com/repos/bylordwz/ortak-chat/releases/latest");
     req.UserAgent="OrtakChat-Desktop";req.Accept="application/vnd.github+json";req.AllowAutoRedirect=false;
     using(var timeout=new System.Threading.CancellationTokenSource(9000))
@@ -167,10 +168,15 @@ namespace OrtakChat {
      var obj=new JavaScriptSerializer{MaxJsonLength=524288}.Deserialize<Dictionary<string,object>>(await reader.ReadToEndAsync());
      var tag=(string)obj["tag_name"];
      if(exiting)return;
-     if(Version.TryParse(tag.TrimStart('v'),out var version)&&version>typeof(MainWindow).Assembly.GetName().Version){
-      latest=version.ToString();UpdateBtn.Content="Güncelle";UpdateBtn.Foreground=Brushes.Aquamarine;
-      Notify("Yeni sürüm hazır  ·  "+latest);
-      if(manual)OfferRelease("Yeni sürüm hazır  ·  "+latest);
+     var cur=typeof(MainWindow).Assembly.GetName().Version;
+     var installed=new Version(cur.Major,cur.Minor,Math.Max(0,cur.Build));
+     if(Version.TryParse(tag.TrimStart('v','V'),out var parsed)){
+      var remote=new Version(parsed.Major,parsed.Minor,Math.Max(0,parsed.Build));
+      if(remote>installed){
+       latest=remote.ToString(3);UpdateBtn.Content="Güncelle";UpdateBtn.Foreground=Brushes.Aquamarine;
+       Notify("Yeni sürüm hazır  ·  "+latest);
+       if(manual)OfferRelease("Yeni sürüm hazır  ·  "+latest);
+      }else if(manual)OfferRelease("Güncel sürümü kullanıyorsun.");
      }else if(manual)OfferRelease("Güncel sürümü kullanıyorsun.");
     }
    }catch{if(manual&&!exiting)OfferRelease("Sürüm kontrol edilemedi. İnternet bağlantını kontrol et.");}

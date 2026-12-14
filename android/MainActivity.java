@@ -73,7 +73,9 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        release=button("2.2.1",false,v->openRelease());
+        String ver="2.2.2";
+        try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
+        release=button(ver,false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);
         content=layout(false);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         status=label("PC sohbeti  •  Bağlantı bekleniyor",13,MUTE,false);
@@ -154,7 +156,16 @@ public final class MainActivity extends Activity {
         if(t.equals("clear")||t.equals("reset")||t.equals("init"))rows.clear();
         if(t.equals("rows")||t.equals("reset")||t.equals("init")){
             JSONArray list=obj.optJSONArray(t.equals("init")?"rows":"value");
-            if(list!=null)for(int i=0;i<list.length();i++)if(list.optJSONObject(i)!=null)rows.add(list.optJSONObject(i));
+            long localNow=System.currentTimeMillis();
+            if(list!=null)for(int i=0;i<list.length();i++){
+                JSONObject item=list.optJSONObject(i);
+                if(item!=null){
+                    if("test".equals(item.optString("kind"))&&!item.has("_localTs")){
+                        try{item.put("_localTs",localNow);}catch(Exception ignored){}
+                    }
+                    rows.add(item);
+                }
+            }
         }
         while(rows.size()>50)rows.remove(0);
         if(t.equals("rows")){
@@ -170,15 +181,18 @@ public final class MainActivity extends Activity {
             boolean tt="tiktok".equals(row.optString("platform"));
             if((source==1&&tt)||(source==2&&!tt))continue;
             if("test".equals(row.optString("kind"))){
-                long rest=row.optLong("ts")+8000-now;if(rest<=0)continue;next=Math.min(next,rest);
+                long baseTs=row.has("_localTs")?row.optLong("_localTs"):row.optLong("ts");
+                long rest=baseTs+8000-now;if(rest<=0)continue;next=Math.min(next,rest);
             }
-            int accent=tt?MINT:LILAC;
+            boolean gift="gift".equals(row.optString("kind"));
+            int accent=gift?0xffffc756:(tt?MINT:LILAC);
             int bg=new int[]{PANEL,0xff251548,0xfffff8e9,0xff0c221b,tt?0xffd7f5ff:0xffffdfed,0xff101622}[selected];
             boolean light=selected==2||selected==4;
             LinearLayout card=layout(false);
             card.setBackground(round(bg,selected==3?3:13));card.setPadding(px(13),px(9),px(13),px(10));
             String prefix=tt?"TikTok":"Lumni";
-            TextView owner=label(prefix+"  ·  "+row.optString("user"),14,light?(tt?0xff096856:0xff783683):selected==3?MINT:accent,true);
+            String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
+            TextView owner=label(prefix+"  ·  "+badge+row.optString("user"),14,light?(gift?0xff803900:tt?0xff096856:0xff783683):selected==3?(gift?0xffffc756:MINT):accent,true);
             card.addView(owner);
             TextView body=label(row.optString("text"),17,light?BG:INK,false);
             if(selected==3)body.setTypeface(Typeface.MONOSPACE);

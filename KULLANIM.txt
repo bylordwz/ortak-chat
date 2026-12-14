@@ -1,4 +1,4 @@
-ORTAK CHAT 2.2.1  |  Windows x64
+ORTAK CHAT 2.2.2  |  Windows x64
 Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
 
 İLK AÇILIŞ
@@ -108,9 +108,9 @@ değişiklikler bağlantıyı etkileyebilir. Eski sohbet geçmişi indirilmez.
 
 Adreslerdeki localhost her bilgisayarın kendisini ifade eder. Sunucu
 varsayılan olarak yalnızca bu bilgisayarda dinler. Mesajlar uygulama belleğinde tutulur.
-Lumni, WebView2'nin özel penceresinde açılır. Yayın odanı her açılışta
-yeniden seçmen gerekebilir. TikTok hesap adları, pencere konumu ve
-görünüm ayarları bu Windows kullanıcısının yerel klasöründe tutulur.
+Lumni oturumun ve oda bağlantın yalnızca bu bilgisayardaki yerel profilde
+saklanır. TikTok hesap adları, pencere konumu ve görünüm ayarları da bu
+Windows kullanıcısının yerel klasöründe tutulur.
 
 %LOCALAPPDATA%\OrtakChatStudio
 

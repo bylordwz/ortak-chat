@@ -45,6 +45,12 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  await obs.waitForFunction(()=>document.querySelector('#stream').offsetWidth===460);
  assert.equal((await fetch(base+'/test',{method:'POST',headers:{Origin:'https://example.org','Content-Type':'application/json'},body:'{}'})).status,403);
  assert.equal((await fetch('http://127.0.0.1:4850/obs')).status,200);
+ await page.click('#channels');
+ command({type:'room',value:'open'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Oda bekleniyor');
+ command({type:'room',value:'room'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Odada · Bağlı');
+ command({type:'room',value:'live'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Odada · Canlı');
+ command({type:'room',value:'off'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Kapalı');
+ await page.click('#close');
  assert.equal(await page.locator('.theme').count(),6);
  const style=async patch=>page.evaluate(body=>fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok),patch);
  inject(testRows);inject(testRows);await obs.waitForSelector('.gift');
