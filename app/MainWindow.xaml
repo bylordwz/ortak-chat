@@ -1,0 +1,52 @@
+<Window x:Class="OrtakChat.MainWindow" xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ Title="Ortak Chat" Width="404" Height="535" MinWidth="347" MinHeight="282" WindowStyle="None" AllowsTransparency="True" Background="Transparent" Topmost="True" ResizeMode="CanResizeWithGrip" FontFamily="Segoe UI" Foreground="#F6F8FA" UseLayoutRounding="True">
+ <Border x:Name="Shell" Background="#A10B1019" CornerRadius="13" BorderBrush="#50455769" BorderThickness="1">
+  <Grid>
+   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+   <Border x:Name="Header" Background="#F914191F" CornerRadius="12,12,0,0" Padding="12,8,9,9" MouseLeftButtonDown="Drag">
+    <StackPanel>
+     <DockPanel LastChildFill="False">
+      <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+       <Border Background="#86F5CD" CornerRadius="6" Width="23" Height="23">
+        <Path Fill="#0B2420" Stretch="Uniform" Margin="4" Data="M0,3 Q0,0 3,0 H14 Q17,0 17,3 V9 Q17,12 14,12 H7 L2,16 V12 Q0,12 0,9 Z M4,5 H7 V8 H4 Z M10,5 H13 V8 H10 Z" />
+       </Border>
+       <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" FontWeight="Bold" FontSize="15" Text="Ortak Chat"/>
+      </StackPanel>
+      <StackPanel Orientation="Horizontal" DockPanel.Dock="Right">
+       <Button x:Name="LockBtn" ToolTip="Tıklamaları arkaya geçir veya geri al" Content="F8" Padding="8,4" Click="ToggleLock"/>
+       <Button Content="─" Padding="8,4" ToolTip="Simge durumuna küçült" Background="Transparent" Click="Minimize"/>
+       <Button Content="✕" Padding="7,4" Margin="0" Background="Transparent" ToolTip="Uygulamayı kapat" Click="Exit"/>
+      </StackPanel>
+     </DockPanel>
+     <Grid Margin="0,10,2,0">
+      <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
+      <Button Content="✦  Lumni" x:Name="RoomBtn" Background="#413454" Foreground="#EBD3FF" Click="OpenRoom" ToolTip="Kendi Lumni odanı aç"/>
+      <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="Görünümü ayarla ve TikTok hesabı ekle"/>
+      <Button Grid.Column="2" Margin="0" Content="URL’yi kopyala" Click="CopyUrl" Background="#86F5CD" Foreground="#0B2B23" ToolTip="OBS tarayıcı kaynağı adresini kopyala"/>
+     </Grid>
+    </StackPanel>
+   </Border>
+   <Grid Grid.Row="1" ClipToBounds="True" Margin="6,4,6,3">
+    <Border x:Name="Welcome" Background="#EE141920" CornerRadius="10" Padding="19,17" VerticalAlignment="Center" Margin="7,0">
+     <StackPanel>
+      <TextBlock FontSize="16" FontWeight="SemiBold" Text="Sohbeti yayına ekle" Margin="0,0,0,9"/>
+      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19"><Run FontWeight="Bold" Foreground="#86F5CD">1.&#160;&#160;</Run>Lumni’den yayın odanı aç. TikTok için OBS ve tema → Kanallar yolunu izle.</TextBlock>
+      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"><Run FontWeight="Bold" Foreground="#86F5CD">2.&#160;&#160;</Run>URL’yi kopyalayıp OBS’de Tarayıcı kaynağına yapıştır. Boyut 460 × 720 px.</TextBlock>
+     </StackPanel>
+    </Border>
+    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Bottom">
+     <StackPanel x:Name="Chat" VerticalAlignment="Bottom"/>
+    </ScrollViewer>
+   </Grid>
+   <Border x:Name="Footer" Grid.Row="2" Background="#F314191F" Padding="10,5,14,5" CornerRadius="0,0,12,12" MouseLeftButtonDown="Drag">
+    <DockPanel LastChildFill="True">
+     <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Content="Ayır" x:Name="Detach" Padding="6,3" FontSize="11" Visibility="Collapsed" Click="Disconnect" ToolTip="Lumni bağlantısını kapat ve belleği boşalt"/>
+      <Button Content="Sil" Background="Transparent" Foreground="#D5DCEA" Padding="6,3" FontSize="11" Click="Clear" ToolTip="Yerel sohbeti ve OBS görünümünü temizle"/>
+     </StackPanel>
+     <TextBlock VerticalAlignment="Center" x:Name="Info" Foreground="#B8C6D5" FontSize="11" Text="Hazırlanıyor…" TextTrimming="CharacterEllipsis" />
+    </DockPanel>
+   </Border>
+  </Grid>
+ </Border>
+</Window>

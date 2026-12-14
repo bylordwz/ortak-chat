@@ -1,0 +1,82 @@
+ORTAK CHAT 2.1  |  Windows x64
+Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
+
+İLK AÇILIŞ
+
+1. ZIP'in tamamını bir klasöre çıkart. OrtakChat.exe'yi aç.
+   motor klasörü ve DLL dosyaları EXE'nin yanında kalmalı.
+2. Lumni için üstteki Lumni düğmesine bas. Açılan pencerede kendi
+   herkese açık yayın odana gir. Bağlantıyı yeni bir yorumla dene.
+   Oda penceresini kapatınca uygulama sohbeti dinlemeyi sürdürür.
+   Ayır düğmesi Lumni penceresini ve bağlantısını tamamen kapatır.
+3. TikTok için OBS ve tema → Kanallar bölümünden kullanıcı adını gir.
+   En fazla dört hesap ekleyebilirsin. TikTok isteğe bağlıdır.
+4. OBS ve tema ile tarayıcıda yayın stüdyosunu aç. Görünüm ayarları
+   otomatik kaydolur. Ayarlardan sonra stüdyo sekmesini kapatabilirsin.
+   Ana uygulama simge durumuna küçülünce çalışmaya devam eder.
+
+OBS STUDIO
+
+Kaynaklar → + → Tarayıcı → Yeni oluştur
+Yerel dosya seçeneğini kapalı bırak. Bu adresi URL alanına yapıştır.
+
+http://localhost:4850/obs
+
+Genişlik 460 px, yükseklik 720 px. Düşük yük için 30 FPS kullanabilirsin.
+Ekran yakalama gerekmez. Yalnızca mesajlar görünür. Arka plan şeffaftır.
+Bu adres, Ortak Chat'in açık olduğu bilgisayarda çalışır.
+
+Sohbet boşsa OBS görüntüsü tamamen şeffaftır. Stüdyodaki Örnek sekmesi
+yayını etkilemez. OBS'ye test gönder düğmesi tarayıcı kaynağına 8 saniye
+boyunca bir test mesajı ekler. Yayında kullanırsan izleyiciler de görür.
+Bu düğme Lumni veya TikTok'a mesaj göndermez.
+
+Ayrı kaynaklar kullanmak istersen aşağıdaki adreslerden birini kopyala.
+URL'de seçilen platform veya tema o kaynak için stüdyo ayarını geçersiz kılar.
+
+Yalnız Lumni         http://localhost:4850/obs?source=lumni
+Yalnız TikTok        http://localhost:4850/obs?source=tiktok
+Neon Lumni           http://localhost:4850/obs?source=lumni&theme=neon
+Sade TikTok          http://localhost:4850/obs?source=tiktok&theme=sade
+
+Tema kodları        gece, neon, kagit, terminal, seker, sade
+Stüdyo              http://localhost:4850/
+
+KULLANIM İPUÇLARI
+
+• Görünme süresini 0 yaparsan OBS mesajları süre dolunca silmez.
+  Mesaj sınırı ve kullanılabilir ekran alanı yine geçerlidir.
+• F8 ile masaüstü penceresini tıklamaya kapatabilir ve geri açabilirsin.
+  F8 gri görünüyorsa başka bir uygulama bu tuşu kullanıyor olabilir.
+• Sil düğmesi uygulama ve OBS'deki yerel geçmişi temizler.
+• Düşük tüketim için fotoğrafları ve giriş animasyonunu kapalı tut,
+  kullanmadığın hesapları kaldır, stüdyoyu kapat ve ana pencereyi küçült.
+• OBS önce açıldıysa uygulamayı başlattıktan sonra kaynağı yenile.
+  Tarayıcı kaynağı bağlı bilgisi yerel sayfanın açık olduğunu gösterir.
+  Canlı yayın bağlantısını yeni bir yorumla ayrıca kontrol et.
+• Uygulamayı tamamen kapatmak için ana penceredeki × simgesini kullan.
+
+GEREKSİNİMLER VE VERİLER
+
+64 bit Windows 10/11, .NET Framework 4.7.2 veya üzeri. Lumni penceresi
+Microsoft Edge WebView2 Runtime kullanır. Node.js pakete dahildir.
+Lumni ve TikTok bağlantıları için internet gerekir. Yayın platformlarındaki
+değişiklikler bağlantıyı etkileyebilir. Eski sohbet geçmişi indirilmez.
+
+Adreslerdeki localhost her bilgisayarın kendisini ifade eder. Sunucu
+yalnızca bu bilgisayarda dinler. Mesajlar uygulama belleğinde tutulur.
+Lumni, WebView2'nin özel penceresinde açılır. Yayın odanı her açılışta
+yeniden seçmen gerekebilir. TikTok hesap adları, pencere konumu ve
+görünüm ayarları bu Windows kullanıcısının yerel klasöründe tutulur.
+
+%LOCALAPPDATA%\OrtakChatStudio
+
+Temiz bir başlangıç için uygulamayı kapatıp bu klasörü yeniden adlandır.
+Paylaşırken ilk indirdiğin ZIP'i gönder. Üçüncü taraf bileşenlerin lisansları
+motor\lisanslar ve motor\node_modules içinde bulunur. Bileşen listesi
+motor\lisanslar\BILESENLER.txt dosyasındadır.
+
+OBS kaynağı yereldir. Lumni ve TikTok için internet bağlantısı kullanılır.
+TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlerle iletişim kurabilir.
+Profil görsellerini açarsan bu görseller internetten yüklenebilir. Yayın
+sırasında oda penceresini veya tüm ekranı paylaşmak yerine OBS kaynağını kullan.

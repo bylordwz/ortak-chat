@@ -1,0 +1,198 @@
+ORTAK CHAT • ÜÇÜNCÜ TARAF BİLEŞENLERİ
+
+Dosya yolları Windows paketindeki motor klasörüne göredir.
+Node.js   lisanslar/Node.txt
+Microsoft.Web.WebView2   lisanslar/WebView2.txt, lisanslar/WebView2-Notice.txt
+
+Sürüm ve lisans adları npm paket bilgilerinden alınır.
+TikTok bağlayıcısı ve protokol paketinin tam lisanslarındaki ek izin ve
+koşulları da inceleyin. Bağımlılıkların asıl metinleri aşağıda listelenmiştir.
+
+@bufbuild/protobuf@2.17.0  |  (Apache-2.0 AND BSD-3-Clause)
+  lisanslar/bufbuild-protobuf-2.17.0.txt
+  lisanslar/protobuf-BSD.txt
+
+@keyv/serialize@1.1.1  |  MIT
+  node_modules/@keyv/serialize/LICENSE
+
+@sec-ant/readable-stream@0.4.1  |  MIT
+  node_modules/@sec-ant/readable-stream/LICENSE
+
+@sindresorhus/is@8.1.0  |  MIT
+  node_modules/@sindresorhus/is/license
+
+@types/http-cache-semantics@4.2.0  |  MIT
+  node_modules/@types/http-cache-semantics/LICENSE
+
+agent-base@6.0.2  |  MIT
+  lisanslar/agent-base-6.0.2.txt
+
+asynckit@0.4.0  |  MIT
+  node_modules/asynckit/LICENSE
+
+axios@1.21.1  |  MIT
+  node_modules/axios/LICENSE
+
+byte-counter@0.1.0  |  MIT
+  node_modules/byte-counter/license
+
+cacheable-lookup@7.0.0  |  MIT
+  node_modules/cacheable-lookup/LICENSE
+
+cacheable-request@13.0.19  |  MIT
+  node_modules/cacheable-request/LICENSE
+
+call-bind-apply-helpers@1.0.2  |  MIT
+  node_modules/call-bind-apply-helpers/LICENSE
+
+chunk-data@0.1.0  |  MIT
+  node_modules/chunk-data/license
+
+combined-stream@1.0.8  |  MIT
+  node_modules/combined-stream/License
+
+debug@4.4.3  |  MIT
+  node_modules/debug/LICENSE
+
+decompress-response@10.0.0  |  MIT
+  node_modules/decompress-response/license
+
+delayed-stream@1.0.0  |  MIT
+  node_modules/delayed-stream/License
+
+dunder-proto@1.0.1  |  MIT
+  node_modules/dunder-proto/LICENSE
+
+es-define-property@1.0.1  |  MIT
+  node_modules/es-define-property/LICENSE
+
+es-errors@1.3.0  |  MIT
+  node_modules/es-errors/LICENSE
+
+es-object-atoms@1.1.2  |  MIT
+  node_modules/es-object-atoms/LICENSE
+
+es-set-tostringtag@2.1.0  |  MIT
+  node_modules/es-set-tostringtag/LICENSE
+
+follow-redirects@1.16.3  |  MIT
+  node_modules/follow-redirects/LICENSE
+
+form-data@4.0.6  |  MIT
+  node_modules/form-data/License
+
+function-bind@1.1.2  |  MIT
+  node_modules/function-bind/LICENSE
+
+get-intrinsic@1.3.0  |  MIT
+  node_modules/get-intrinsic/LICENSE
+
+get-proto@1.0.1  |  MIT
+  node_modules/get-proto/LICENSE
+
+get-stream@9.0.1  |  MIT
+  node_modules/get-stream/license
+
+gopd@1.2.0  |  MIT
+  node_modules/gopd/LICENSE
+
+got@15.1.0  |  MIT
+  node_modules/got/license
+
+has-symbols@1.1.0  |  MIT
+  node_modules/has-symbols/LICENSE
+
+has-tostringtag@1.0.2  |  MIT
+  node_modules/has-tostringtag/LICENSE
+
+hasown@2.0.4  |  MIT
+  node_modules/hasown/LICENSE
+
+http-cache-semantics@4.3.0  |  BSD-2-Clause
+  node_modules/http-cache-semantics/LICENSE
+
+http2-wrapper@2.2.4  |  MIT
+  node_modules/http2-wrapper/LICENSE
+
+https-proxy-agent@5.0.1  |  MIT
+  lisanslar/https-proxy-agent-5.0.1.txt
+
+is-stream@4.0.1  |  MIT
+  node_modules/is-stream/license
+
+keyv@5.6.0  |  MIT
+  node_modules/keyv/LICENSE
+
+lowercase-keys@4.0.1  |  MIT
+  node_modules/lowercase-keys/license
+
+math-intrinsics@1.1.0  |  MIT
+  node_modules/math-intrinsics/LICENSE
+
+mime-db@1.52.0  |  MIT
+  node_modules/mime-db/LICENSE
+
+mime-types@2.1.35  |  MIT
+  node_modules/mime-types/LICENSE
+
+mimic-response@4.0.0  |  MIT
+  node_modules/mimic-response/license
+
+ms@2.1.3  |  MIT
+  node_modules/ms/license.md
+
+normalize-url@8.1.1  |  MIT
+  node_modules/normalize-url/license
+
+proxy-from-env@2.1.0  |  MIT
+  node_modules/proxy-from-env/LICENSE
+
+quick-lru@5.1.1  |  MIT
+  node_modules/quick-lru/license
+
+resolve-alpn@1.2.1  |  MIT
+  node_modules/resolve-alpn/LICENSE
+
+responselike@4.0.2  |  MIT
+  node_modules/responselike/license
+
+lowercase-keys@3.0.0  |  MIT
+  node_modules/responselike/node_modules/lowercase-keys/license
+
+rxjs@7.8.2  |  Apache-2.0
+  node_modules/rxjs/LICENSE.txt
+
+tagged-tag@1.0.0  |  MIT
+  node_modules/tagged-tag/license
+
+tiktok-live-api-sdk@0.4.0-beta1  |  MIT
+  lisanslar/tiktok-live-api-sdk-0.4.0-beta1.txt
+
+tiktok-live-connector@2.5.0  |  AGPL-3.0-only
+  node_modules/tiktok-live-connector/LICENSE
+
+tiktok-live-proto@0.2.4  |  AGPL-3.0-only
+  node_modules/tiktok-live-proto/LICENSE
+
+tslib@2.9.1  |  0BSD
+  node_modules/tslib/CopyrightNotice.txt
+  node_modules/tslib/LICENSE.txt
+
+type-fest@5.10.0  |  (MIT OR CC0-1.0)
+  node_modules/type-fest/license-cc0
+  node_modules/type-fest/license-mit
+
+typed-emitter@2.1.0  |  MIT
+  node_modules/typed-emitter/LICENSE
+
+uint8array-extras@1.6.0  |  MIT
+  node_modules/uint8array-extras/license
+
+ws@8.23.1  |  MIT
+  node_modules/ws/LICENSE
+
+EK METİNLERİN KAYNAKLARI
+agent-base 6.0.2 ve https-proxy-agent 5.0.1 için npm paketlerindeki README dosyaları
+https://github.com/EulerStream/TikTok-Api-Sdk/blob/master/sdk/typescript/live/LICENSE
+https://github.com/bufbuild/protobuf-es/blob/v2.17.0/LICENSE
+https://github.com/protocolbuffers/protobuf/blob/main/LICENSE

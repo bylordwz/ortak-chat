@@ -1,0 +1,134 @@
+'use strict';
+const $=id=>document.getElementById(id);
+const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade'};
+const defaults={theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:false,badges:true,gifts:true,motion:false,source:'all'};
+const samples=[
+  ['lumni','Eylül','Bugün hangi haritadayız?',12],
+  ['tiktok','Can','Son tur bayağı iyiydi 🔥',0],
+  ['lumni','Deniz','Herkese iyi yayınlar!',21,true],
+  ['tiktok','Mavi','Bir el daha oynayalım mı? 👀',8]
+].map(([platform,user,text,level,mod])=>({platform,user,text,level,mod,kind:'chat',demo:true}));
+const ranges=['size','opacity','limit','duration'];
+const checks=['avatar','badges','gifts','motion'];
+let config={...defaults},live=[],demo=true,accounts=[],connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+const preview=makeStream($('preview'));
+const eventSource=new EventSource('/studio-events');
+let seed=349;
+function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
+for(let i=0;i<85;i++){
+ const s=document.createElementNS('http://www.w3.org/2000/svg','circle');
+ s.setAttribute('cx',rnd()*540);s.setAttribute('cy',rnd()*172);s.setAttribute('r',.25+rnd()*.8);s.setAttribute('opacity',.22+rnd()*.65);$('stars').append(s);
+}
+for(let x=-5;x<550;x+=5+rnd()*9) {
+ const s=document.createElementNS('http://www.w3.org/2000/svg','use');
+ const k=.46+rnd()*.87;
+ s.setAttribute('href','#tree');s.setAttribute('transform','translate('+x+' '+(410-Math.abs(280-x)*.51-k*39)+') scale('+k+')');$('trees').append(s);
+}
+$('scene').classList.add('land');
+let scene=0;
+$('bg').onclick=()=>{scene=(scene+1)%3;$('scene').className='scene '+['land','check','light'][scene];$('bg').textContent=['Manzara','Şeffaflık','Açık zemin'][scene];};
+function toast(t){
+ $('notice').hidden=false;$('notice').textContent=t;
+ clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('notice').hidden=true,3000);
+}
+function show() {
+ const list=demo?samples:live;
+ preview.replace(list);
+ $('real').classList.toggle('active',!demo);$('sample').classList.toggle('active',demo);
+ $('tag').textContent=demo?'ÖRNEK MESAJLAR':'CANLI SOHBET';
+ $('empty').hidden=demo||!!$('preview').childElementCount;
+}
+new MutationObserver(()=>$('empty').hidden=demo||!!$('preview').childElementCount).observe($('preview'),{childList:true});
+$('sample').onclick=()=>{demo=true;show();};$('real').onclick=()=>{demo=false;show();};
+function paint(){
+ for(const b of $('themes').children){
+   const on=b.dataset.theme===config.theme;
+   b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on);
+ }
+ for(const k of ranges){
+   const slider=$(k),v=config[k];slider.value=v;
+   slider.style.setProperty('--pos',(v-slider.min)/(slider.max-slider.min)*100+'%');
+   slider.parentElement.querySelector('output').textContent=({size:v+' px',opacity:config.theme==='sade'?'Kapalı':'%'+v,limit:v+' mesaj',duration:v?v+' sn':'Süresiz'})[k];
+ }
+ $('opacity').disabled=config.theme==='sade';
+ for(const k of checks)$(k).checked=config[k];
+ $('source').value=config.source;
+ preview.set(config);show();
+}
+async function post(route,body={}) {
+ if(!connected)throw Error('offline');
+ const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+ if(!res.ok)throw Error('failed');
+}
+async function save(){
+ if(!dirty || saving || !connected)return;
+ const current=revision;
+ saving=true;
+ try{
+   await post('/save',config);
+   if(current===revision){dirty=false;$('save').textContent='✓ Değişiklikler kaydedildi';}
+ }catch{$('save').textContent='Kaydedilemedi';toast('Uygulamayı ve klasör izinlerini kontrol et.');}
+ finally{saving=false;if(current!==revision)save();}
+}
+function change(patch) {
+ config={...config,...patch};paint();revision++;dirty=true;
+ $('save').textContent='Kaydediliyor…';clearTimeout(saveTimer);saveTimer=setTimeout(save,210);
+}
+for(const [key,title] of Object.entries(themeNames)){
+ const b=document.createElement('button');b.className='theme '+key;b.dataset.theme=key;
+ const art=document.createElement('div');art.className='swatch';
+ const label=document.createElement('span');label.textContent=title;b.append(art,label);
+ b.onclick=()=>change({theme:key});$('themes').append(b);
+}
+for(const k of ranges)$(k).oninput=()=>change({[k]:Number($(k).value)});
+for(const k of checks)$(k).onchange=()=>change({[k]:$(k).checked});
+$('source').onchange=()=>change({source:$('source').value});
+$('reset').onclick=()=>change(defaults);
+$('channels').onclick=()=>{$('users').value=accounts.map(x=>'@'+x).join(', ');$('warn').textContent='';$('dialog').showModal();};
+$('close').onclick=()=>$('dialog').close();
+$('connect').onsubmit=async e=>{
+ e.preventDefault();
+ const tiktok=$('users').value.split(/[\s,]+/).filter(Boolean).map(s=>s.replace(/^@/,''));
+ if(tiktok.length>4 || tiktok.some(s=>!/^[a-z0-9_.]{1,24}$/i.test(s))) {
+   $('warn').textContent='En fazla 4 geçerli TikTok kullanıcı adı gir.';return;
+ }
+ try{await post('/save',{tiktok});$('dialog').close();toast('Kanal ayarları kaydedildi.');}
+ catch{$('warn').textContent='Bağlantı kurulamadı.';}
+};
+$('url').value='http://localhost:4850/obs';
+$('url').onclick=()=>$('url').select();
+$('copyURL').onclick=async()=>{
+ try {await navigator.clipboard.writeText($('url').value);toast('OBS adresi kopyalandı.');}
+ catch {$('url').select();toast(document.execCommand('copy')?'OBS adresi kopyalandı.':'Adresi Ctrl + C ile kopyala.');}
+};
+$('test').onclick=async()=>{
+ try {await save();await post('/test');demo=false;show();toast('Test mesajı 8 saniye görünecek.');}
+ catch{toast('Önce Ortak Chat uygulamasını aç.');}
+};
+$('clear').onclick=async()=>{
+ try{await post('/clear');demo=false;show();toast('Sohbet temizlendi.');}
+ catch{toast('Uygulama bağlı değil.');}
+};
+function state(s){
+ $('status').className='status '+(s.outputs?'ok':'');
+ $('status').textContent=s.outputs?s.outputs+' tarayıcı kaynağı bağlı':'Kaynak bekleniyor';
+ $('lmState').textContent=({off:'Kapalı',open:'Oda bekleniyor',live:'Mesaj alındı'})[s.room];
+ $('ttState').textContent=Object.entries(s.tiktok).map(([n,v])=>'@'+n+' · '+({waiting:'Bağlanıyor',offline:'Yayın bekleniyor',live:'Bağlı',error:'Bağlantı hatası'})[v]).join('   ');
+}
+eventSource.onmessage=e=>{
+ const m=JSON.parse(e.data);
+ switch(m.type){
+  case 'init':connected=true;accounts=m.accounts;state(m.state);live=m.rows;
+    if(!dirty){config=m.style;$('save').textContent='Otomatik kayıt açık';}else save();
+    paint();break;
+  case 'accounts':accounts=m.value;break;
+  case 'style':if(!dirty){config=m.value;paint();}break;
+  case 'rows':live=live.concat(m.value).slice(-50);if(!demo)preview.add(m.value);break;
+  case 'reset':live=m.value;show();break;
+  case 'clear':live=[];show();break;
+  case 'status':state(m.value);break;
+ }
+};
+eventSource.onerror=()=>{connected=false;$('status').className='status error';$('status').textContent='Uygulama kapalı';live=[];show();};
+window.addEventListener('pagehide',()=>{if(dirty&&connected)navigator.sendBeacon('/save',new Blob([JSON.stringify(config)],{type:'application/json'}));});
+paint();
