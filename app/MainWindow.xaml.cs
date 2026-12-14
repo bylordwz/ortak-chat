@@ -17,6 +17,8 @@ using System.Linq;
 
 namespace OrtakChat {
  public class Look {
+  public int width {get;set;}=460;
+  public int height {get;set;}=720;
   public string theme {get;set;}="gece";
   public int size {get;set;}=19;
   public int opacity {get;set;}=88;
@@ -74,11 +76,12 @@ namespace OrtakChat {
     testTimer.Tick+=(s,e)=>{testTimer.Stop();Redraw();};
     SourceInitialized+=(s,e)=>{
       hwnd=new WindowInteropHelper(this).Handle;
+      ShowPrivacy(ScreenGuard.Protect(this));
       HwndSource.FromHwnd(hwnd).AddHook(Hook);
       registered=RegisterHotKey(hwnd,4850,0x4000,0x77);
       if(!registered){LockBtn.IsEnabled=false;LockBtn.ToolTip="F8 başka bir uygulama tarafından kullanılıyor.";}
     };
-    Loaded+=(s,e)=>Start();
+    Loaded+=(s,e)=>{Start();CheckRelease(false);updateTimer.Tick+=(a,b)=>CheckRelease(false);updateTimer.Start();};
     StateChanged+=(s,e)=>{if(WindowState!=WindowState.Minimized)Redraw();};
     Closing+=Finish;
   }
@@ -121,6 +124,7 @@ namespace OrtakChat {
         case "init":
           ready=RoomBtn.IsEnabled=StyleBtn.IsEnabled=true;
           look=json.ConvertToType<Look>(m["style"]);state=json.ConvertToType<Live>(m["state"]);ShowState();Redraw();break;
+        case "adapters":case "mobile":pairWindow?.Event(m);break;
         case "error":Fail();break;
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
         case "style":look=json.ConvertToType<Look>(m["value"]);Redraw();break;
@@ -196,11 +200,14 @@ namespace OrtakChat {
   }
   void Clear(object s,RoutedEventArgs e)=>Send(new{type="clear"});
   void Studio(object s,RoutedEventArgs e){
-    try{Process.Start(new ProcessStartInfo(Site+"/"){UseShellExecute=true});WindowState=WindowState.Minimized;}
-    catch{Notify(Site+"/");}
+    if(studio==null){
+      studio=new StudioWindow(this,Site+"/");
+      studio.Closed+=(a,b)=>studio=null;
+    }
+    studio.Show();studio.WindowState=WindowState.Normal;studio.Activate();
   }
   void CopyUrl(object s,RoutedEventArgs e){
-    try{Clipboard.SetText(Site+"/obs");Notify("OBS adresi kopyalandı   •   460 × 720 px");}
+    try{Clipboard.SetText(Site+"/obs");Notify("OBS adresi kopyalandı   •   "+look.width+" × "+look.height+" px");}
     catch{Notify(Site+"/obs");}
   }
   void Drag(object s,MouseButtonEventArgs e){if(e.LeftButton==MouseButtonState.Pressed&&!locked)DragMove();}
@@ -218,7 +225,7 @@ namespace OrtakChat {
     toast.Stop();ShowState();
   }
   void Finish(object s,CancelEventArgs e){
-    exiting=true;
+    exiting=true;updateTimer.Stop();studio?.Close();pairWindow?.Close();
     if(registered)UnregisterHotKey(hwnd,4850);
     room?.Release();
     try{input?.Close();}catch{}

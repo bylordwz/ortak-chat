@@ -37,6 +37,14 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  assert.equal(await obs.locator('.row').count(),0);assert.equal(await obs.locator('body').innerText(),'');
  assert.equal(await obs.locator('body').evaluate(n=>getComputedStyle(n).backgroundColor),'rgba(0, 0, 0, 0)');
  assert.equal(await page.locator('#url').inputValue(),base+'/obs');
+ for(const [id,n]of [['width','330'],['height','420']]){
+  await page.fill('#'+id,n);await page.press('#'+id,'Enter');
+ }
+ await obs.waitForFunction(()=>{const r=document.querySelector('#stream').getBoundingClientRect();return r.width===330&&r.height===420&&r.bottom===720;});
+ await page.click('#reset');
+ await obs.waitForFunction(()=>document.querySelector('#stream').offsetWidth===460);
+ assert.equal((await fetch(base+'/test',{method:'POST',headers:{Origin:'https://example.org','Content-Type':'application/json'},body:'{}'})).status,403);
+ assert.equal((await fetch('http://127.0.0.1:4850/obs')).status,200);
  assert.equal(await page.locator('.theme').count(),6);
  const style=async patch=>page.evaluate(body=>fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok),patch);
  inject(testRows);inject(testRows);await obs.waitForSelector('.gift');

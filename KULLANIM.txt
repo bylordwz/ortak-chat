@@ -1,4 +1,4 @@
-ORTAK CHAT 2.1  |  Windows x64
+ORTAK CHAT 2.2  |  Windows x64
 Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
 
 İLK AÇILIŞ
@@ -11,8 +11,8 @@ Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
    Ayır düğmesi Lumni penceresini ve bağlantısını tamamen kapatır.
 3. TikTok için OBS ve tema → Kanallar bölümünden kullanıcı adını gir.
    En fazla dört hesap ekleyebilirsin. TikTok isteğe bağlıdır.
-4. OBS ve tema ile tarayıcıda yayın stüdyosunu aç. Görünüm ayarları
-   otomatik kaydolur. Ayarlardan sonra stüdyo sekmesini kapatabilirsin.
+4. OBS ve tema ile uygulama içindeki stüdyoyu aç. Görünüm ayarları
+   otomatik kaydolur. Ayarlardan sonra stüdyo penceresini kapatabilirsin.
    Ana uygulama simge durumuna küçülünce çalışmaya devam eder.
 
 OBS STUDIO
@@ -22,7 +22,7 @@ Yerel dosya seçeneğini kapalı bırak. Bu adresi URL alanına yapıştır.
 
 http://localhost:4850/obs
 
-Genişlik 460 px, yükseklik 720 px. Düşük yük için 30 FPS kullanabilirsin.
+Başlangıç için 460 × 720 px. Düşük yük için 30 FPS kullanabilirsin.
 Ekran yakalama gerekmez. Yalnızca mesajlar görünür. Arka plan şeffaftır.
 Bu adres, Ortak Chat'in açık olduğu bilgisayarda çalışır.
 
@@ -42,6 +42,49 @@ Sade TikTok          http://localhost:4850/obs?source=tiktok&theme=sade
 Tema kodları        gece, neon, kagit, terminal, seker, sade
 Stüdyo              http://localhost:4850/
 
+BOYUT VE EKRAN YAKALAMA
+
+Ana penceredeki Boyut ile masaüstü penceresinin genişliğini ve yüksekliğini
+ayarla. Sağ alt köşesinden de sürükleyebilirsin. OBS sohbet alanı için
+OBS ve tema bölümündeki Genişlik ve Yükseklik kutularını kullan. Aynı
+değerleri OBS Tarayıcı özelliğine de gir. Uygulama OBS sahnesini değiştirmez.
+Bir kaynağa özel ölçü örneği
+http://localhost:4850/obs?width=380&height=650
+
+Windows 10 sürüm 2004 ve üzeri için ekran yakalama koruması otomatik açılır.
+Ana pencere, uygulama içindeki stüdyo, oda ve araç pencereleri korunur.
+OBS tarayıcı kaynağına eklediğin sohbet görünmeye devam eder.
+Yakalama yöntemleri farklı çalışabilir. Yayın öncesi OBS'den kısa bir
+kayıt alıp kontrol et. Koruma uyarısı varsa oyun veya pencere yakala.
+Harici tarayıcı sekmeleri ve Windows iletişim kutuları koruma dışındadır.
+
+ANDROID TELEFON
+
+1. Resmî GitHub sürüm sayfasından Android APK dosyasını indir.
+2. Bilgisayar ve telefonu aynı güvenilir özel ağa bağla.
+3. Windows'ta Telefon düğmesine bas. Ağı seç ve Kod oluştur düğmesine bas.
+4. Kodu telefondaki Ortak Chat uygulamasına yaz. Bağlan düğmesine bas.
+   Yalnızca güvenilir özel ağda bağlantıya izin ver. Port yönlendirme yapma.
+   Yalıtılmış misafir ağları ve güvenlik duvarı bağlantıyı engelleyebilir.
+5. Telefon penceresini küçültebilirsin. Kapatınca bağlantı kesilir.
+   Kodu yenilemek eski kodu geçersiz kılar. Oturum en çok 12 saat sürer.
+
+Telefon bağlantısı varsayılan olarak kapalıdır. Etkinleştirdiğinde yalnız
+seçtiğin özel ağdaki TCP 4851 üzerinde bir telefona salt okunur sohbet
+aktarılır. Kodu kimseyle paylaşma. Kod yerel adres ve geçici anahtar içerir.
+OBS URL’sine veya kaynak dosyalarına bu bilgiler yazılmaz. Ayar paneli
+ağa açılmaz. Sohbet telefonun belleğindedir. Bilgisayar olmadan telefon
+düğmeleri platformların kendi yayın sayfalarını açar. Birleşik akış PC ister.
+
+GÜNCELLEME
+
+Windows ve Android sürümü açılışta ve kullanım sırasında altı saatte bir
+GitHub Releases üzerinden yeni kararlı sürüm arar. Sürüm denetimi internet
+gerektirir. GitHub bağlantı IP’sini görür. Sohbet veya ayar gönderilmez.
+Güncelle düğmesiyle resmî sayfaya git. Windows'ta uygulamayı kapatıp
+yeni ZIP'i ayrı bir klasöre çıkar. Android'de yeni APK'yı aynı uygulamanın
+üzerine kur. Paketler kendiliğinden kurulmaz.
+
 KULLANIM İPUÇLARI
 
 • Görünme süresini 0 yaparsan OBS mesajları süre dolunca silmez.
@@ -60,11 +103,11 @@ GEREKSİNİMLER VE VERİLER
 
 64 bit Windows 10/11, .NET Framework 4.7.2 veya üzeri. Lumni penceresi
 Microsoft Edge WebView2 Runtime kullanır. Node.js pakete dahildir.
-Lumni ve TikTok bağlantıları için internet gerekir. Yayın platformlarındaki
+Lumni, TikTok ve sürüm denetimi için internet gerekir. Yayın platformlarındaki
 değişiklikler bağlantıyı etkileyebilir. Eski sohbet geçmişi indirilmez.
 
 Adreslerdeki localhost her bilgisayarın kendisini ifade eder. Sunucu
-yalnızca bu bilgisayarda dinler. Mesajlar uygulama belleğinde tutulur.
+varsayılan olarak yalnızca bu bilgisayarda dinler. Mesajlar uygulama belleğinde tutulur.
 Lumni, WebView2'nin özel penceresinde açılır. Yayın odanı her açılışta
 yeniden seçmen gerekebilir. TikTok hesap adları, pencere konumu ve
 görünüm ayarları bu Windows kullanıcısının yerel klasöründe tutulur.
@@ -72,7 +115,7 @@ görünüm ayarları bu Windows kullanıcısının yerel klasöründe tutulur.
 %LOCALAPPDATA%\OrtakChatStudio
 
 Temiz bir başlangıç için uygulamayı kapatıp bu klasörü yeniden adlandır.
-Paylaşırken ilk indirdiğin ZIP'i gönder. Üçüncü taraf bileşenlerin lisansları
+Paylaşırken resmî indirme bağlantısını gönder. Üçüncü taraf bileşenlerin lisansları
 motor\lisanslar ve motor\node_modules içinde bulunur. Bileşen listesi
 motor\lisanslar\BILESENLER.txt dosyasındadır.
 
@@ -80,3 +123,5 @@ OBS kaynağı yereldir. Lumni ve TikTok için internet bağlantısı kullanılı
 TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlerle iletişim kurabilir.
 Profil görsellerini açarsan bu görseller internetten yüklenebilir. Yayın
 sırasında oda penceresini veya tüm ekranı paylaşmak yerine OBS kaynağını kullan.
+
+Kullanım koşulları ZIP içindeki LICENSE dosyasındadır.

@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade'};
-const defaults={theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:false,badges:true,gifts:true,motion:false,source:'all'};
+const defaults={width:460,height:720,theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:false,badges:true,gifts:true,motion:false,source:'all'};
 const samples=[
   ['lumni','Eylül','Bugün hangi haritadayız?',12],
   ['tiktok','Can','Son tur bayağı iyiydi 🔥',0],
@@ -53,6 +53,9 @@ function paint(){
  $('opacity').disabled=config.theme==='sade';
  for(const k of checks)$(k).checked=config[k];
  $('source').value=config.source;
+ for(const k of ['width','height'])if(document.activeElement!==$(k))$(k).value=config[k];
+ const box=$('preview');
+ box.style.maxWidth=config.width+'px';box.style.maxHeight=config.height+'px';
  preview.set(config);show();
 }
 async function post(route,body={}) {
@@ -79,6 +82,14 @@ for(const [key,title] of Object.entries(themeNames)){
  const art=document.createElement('div');art.className='swatch';
  const label=document.createElement('span');label.textContent=title;b.append(art,label);
  b.onclick=()=>change({theme:key});$('themes').append(b);
+}
+for(const k of ['width','height']){
+ const field=$(k);
+ field.onchange=()=>{
+  const n=field.value===''?config[k]:Math.max(Number(field.min),Math.min(Number(field.max),Math.round(field.valueAsNumber)));
+  field.value=n;change({[k]:n});
+ };
+ field.onkeydown=e=>{if(e.key==='Enter')field.blur();};
 }
 for(const k of ranges)$(k).oninput=()=>change({[k]:Number($(k).value)});
 for(const k of checks)$(k).onchange=()=>change({[k]:$(k).checked});

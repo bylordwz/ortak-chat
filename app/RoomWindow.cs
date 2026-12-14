@@ -62,6 +62,7 @@ namespace OrtakChat {
     Title="Lumni  ·  Kendi yayın odanı aç  —  Pencereyi kapatınca sohbet bağlantısı sürer";
     WindowStartupLocation=WindowStartupLocation.CenterScreen;
     Content=view;
+    SourceInitialized+=(s,e)=>{if(!ScreenGuard.Protect(this))controller.ShowPrivacy(false);};
     Closing+=(s,e)=>{if(!released){e.Cancel=true;Hide();PausePreview();}};
     StateChanged+=(s,e)=>{if(WindowState==WindowState.Minimized)PausePreview();};
   }
@@ -81,6 +82,7 @@ namespace OrtakChat {
       if(released)return;
       var web=view.CoreWebView2;
       web.Settings.IsWebMessageEnabled=false;
+      web.NewWindowRequested+=(s,e)=>e.Handled=true;
       web.Settings.IsPasswordAutosaveEnabled=false;
       web.Settings.IsGeneralAutofillEnabled=false;
       web.IsMuted=true;

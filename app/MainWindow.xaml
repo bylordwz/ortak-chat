@@ -24,6 +24,12 @@
       <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="Görünümü ayarla ve TikTok hesabı ekle"/>
       <Button Grid.Column="2" Margin="0" Content="URL’yi kopyala" Click="CopyUrl" Background="#86F5CD" Foreground="#0B2B23" ToolTip="OBS tarayıcı kaynağı adresini kopyala"/>
      </Grid>
+     <DockPanel Margin="1,8,0,0" LastChildFill="True">
+      <Button DockPanel.Dock="Right" Name="UpdateBtn" Content="Sürüm" Padding="7,4" FontSize="11" Click="Updates" ToolTip="GitHub sürümlerini denetle"/>
+      <Button DockPanel.Dock="Right" Content="Telefon" Padding="7,4" FontSize="11" Click="Phone" ToolTip="Aynı ağdaki Android uygulamasını bağla"/>
+      <Button DockPanel.Dock="Right" Content="Boyut" Padding="7,4" FontSize="11" Click="ResizePanel" ToolTip="Pencerenin genişliğini ve yüksekliğini gir"/>
+      <TextBlock Name="PrivacyLabel" FontSize="11" Margin="2,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#86F5CD" Text="Koruma"/>
+     </DockPanel>
     </StackPanel>
    </Border>
    <Grid Grid.Row="1" ClipToBounds="True" Margin="6,4,6,3">
@@ -31,7 +37,7 @@
      <StackPanel>
       <TextBlock FontSize="16" FontWeight="SemiBold" Text="Sohbeti yayına ekle" Margin="0,0,0,9"/>
       <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19"><Run FontWeight="Bold" Foreground="#86F5CD">1.&#160;&#160;</Run>Lumni’den yayın odanı aç. TikTok için OBS ve tema → Kanallar yolunu izle.</TextBlock>
-      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"><Run FontWeight="Bold" Foreground="#86F5CD">2.&#160;&#160;</Run>URL’yi kopyalayıp OBS’de Tarayıcı kaynağına yapıştır. Boyut 460 × 720 px.</TextBlock>
+      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"><Run FontWeight="Bold" Foreground="#86F5CD">2.&#160;&#160;</Run>URL’yi kopyalayıp OBS’de Tarayıcı kaynağına yapıştır. Ölçüleri stüdyoda ayarla.</TextBlock>
      </StackPanel>
     </Border>
     <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Bottom">

@@ -21,3 +21,11 @@
 **/WebView2Data/
 **/*.db
 **/*.sqlite
+
+*.jks
+*.keystore
+*.p12
+*.dpapi
+*.apk
+*.idsig
+**/local.properties

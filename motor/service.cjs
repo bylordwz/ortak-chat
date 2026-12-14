@@ -9,10 +9,10 @@ const address = '127.0.0.1';
 const hosts = new Set(['localhost:'+port, address+':'+port]);
 const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'OrtakChatStudio');
 const file = path.join(configDir, 'tercihler.json');
-const defaults = {theme:'gece', size:19, opacity:88, limit:7, duration:30, avatar:false, badges:true, gifts:true, motion:false, source:'all', tiktok:[]};
+const defaults = {width:460, height:720, theme:'gece', size:19, opacity:88, limit:7, duration:30, avatar:false, badges:true, gifts:true, motion:false, source:'all', tiktok:[]};
 const themes = ['gece','neon','kagit','terminal','seker','sade'];
 const options = {theme:themes, source:['all','lumni','tiktok']};
-const range = {size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
+const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
 function clean(raw) {
   const out = {...defaults};
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
@@ -35,7 +35,9 @@ function send(res, packet) {
   if (res.writableLength>256*1024) {res.destroy();return;}
   res.write('data: '+packet+'\n\n');
 }
+let mobile;
 function broadcast(event, studioOnly=false) {
+  if(mobile&&!studioOnly)mobile.publish(event);
   native(event);
   const data=JSON.stringify(event);
   for(const [res,mode] of clients) if(!studioOnly || mode==='studio') send(res,data);
@@ -173,6 +175,12 @@ input.on('line',line=>{
   try {
     const cmd=JSON.parse(line);
     if(cmd.type==='clear') clear();
+    if(cmd.type==='phones'){
+      if(!mobile)mobile=require('./mobile.cjs').create(native,()=>({rows:history,style:presentation()}));
+      native({type:'adapters',items:mobile.adapters()});
+    }
+    if(cmd.type==='pair'&&mobile&&Number.isInteger(cmd.index))mobile.start(cmd.index);
+    if(cmd.type==='unpair'&&mobile){mobile.stop();mobile=null;}
     if(cmd.type==='room' && ['off','open','live'].includes(cmd.value)) {
       if(room!==cmd.value) {room=cmd.value;status();}
     }

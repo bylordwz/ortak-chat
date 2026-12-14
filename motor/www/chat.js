@@ -69,6 +69,13 @@
  function style(c){
    if(['lumni','tiktok','all'].includes(query.get('source')))c.source=query.get('source');
    if(['gece','neon','kagit','terminal','seker','sade'].includes(query.get('theme')))c.theme=query.get('theme');
+   const box=document.getElementById('stream');
+   for(const [key,min,max] of [['width',160,3840],['height',80,2160]]){
+    const value=query.has(key)?Number(query.get(key)):c[key];
+    const pixels=Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value))):c[key];
+    box.style[key]='min(100%, '+pixels+'px)';
+   }
+   box.style.top='auto';box.style.right='auto';
    stream.set(c);
  }
  const events=new EventSource('/events');

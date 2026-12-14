@@ -64,7 +64,12 @@
 <div class="foot"><span id="save" role="status">Ayarlar yükleniyor</span><button class="link" id="clear">Sohbeti temizle</button></div>
 </section>
 <section class="url">
-<div class="url-title"><div class="icon"><svg><use href="#monitor"/></svg></div><div><h2>OBS tarayıcı kaynağı</h2><span>Önerilen boyut &nbsp; 460 × 720 px</span></div></div>
+<div class="url-title"><div class="icon"><svg><use href="#monitor"/></svg></div><div><h2>OBS tarayıcı kaynağı</h2><span>OBS’ye aynı ölçüleri gir.</span></div></div>
+<div class="dimensions">
+<label for="width">Genişlik <input type="number" id="width" inputmode="numeric" min="160" max="3840" step="1" value="460"></label>
+<span aria-hidden="true">×</span>
+<label for="height">Yükseklik <input type="number" id="height" inputmode="numeric" min="80" max="2160" step="1" value="720"></label>
+<span>px</span></div>
 <div class="address"><input id="url" readonly aria-label="OBS adresi"><button id="copyURL" class="primary"><svg><use href="#copy"/></svg><span>URL’yi kopyala</span></button></div>
 </section>
 </main>

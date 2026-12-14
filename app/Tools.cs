@@ -1,0 +1,180 @@
+using System;
+using System.IO;
+using System.Net;
+using System.Diagnostics;
+using System.Linq;
+using System.Collections;
+using System.Collections.Generic;
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Interop;
+using System.Windows.Media;
+using System.Windows.Threading;
+using System.Web.Script.Serialization;
+using Microsoft.Web.WebView2.Wpf;
+
+namespace OrtakChat {
+ internal static class ScreenGuard {
+  [DllImport("user32.dll")] static extern bool SetWindowDisplayAffinity(IntPtr h, uint mode);
+  [DllImport("user32.dll")] static extern bool GetWindowDisplayAffinity(IntPtr h, out uint mode);
+  internal static bool Protect(Window w) {
+   try {
+    var h=new WindowInteropHelper(w).Handle;
+    return SetWindowDisplayAffinity(h,0x11)&&GetWindowDisplayAffinity(h,out var mode)&&mode==0x11;
+   }catch{return false;}
+  }
+ }
+ internal class StudioWindow : Window {
+  readonly WebView2 web=new WebView2();
+  bool gone;
+  internal StudioWindow(MainWindow owner,string site) {
+   Title="Ortak Chat  ·  Yayın stüdyosu";Width=1210;Height=865;
+   MaxWidth=SystemParameters.WorkArea.Width;MaxHeight=SystemParameters.WorkArea.Height;
+   WindowStartupLocation=WindowStartupLocation.CenterScreen;
+   Background=Brushes.Black;Content=web;
+   SourceInitialized+=(s,e)=>{if(!ScreenGuard.Protect(this)){owner.ShowPrivacy(false);Title+="  ·  Yakalama koruması yok";}};
+   Closed+=(s,e)=>{gone=true;web.Dispose();};
+   Loaded+=async (s,e)=>{
+    try{
+     var env=await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null,Path.Combine(MainWindow.Folder,"Studio"));
+     if(gone)return;
+     await web.EnsureCoreWebView2Async(env);
+     if(gone)return;
+     var core=web.CoreWebView2;
+     core.Settings.IsWebMessageEnabled=false;
+     core.Settings.AreDevToolsEnabled=false;
+     core.Settings.IsPasswordAutosaveEnabled=false;
+     core.Settings.AreDefaultContextMenusEnabled=false;
+     core.NewWindowRequested+=(a,b)=>b.Handled=true;
+     core.NavigationStarting+=(a,b)=>{b.Cancel=!b.Uri.StartsWith(site,StringComparison.OrdinalIgnoreCase);};
+     core.Navigate(site);
+    }catch{if(!gone){Content=new TextBlock{Text="Stüdyo açılamadı. WebView2 Runtime kurulumunu kontrol et.",Foreground=Brushes.White,Margin=new Thickness(22)};}}
+   };
+  }
+ }
+ internal class SmallWindow : Window {
+  protected StackPanel panel=new StackPanel{Margin=new Thickness(22)};
+  internal SmallWindow(MainWindow owner,string title){
+   Owner=owner;Title="Ortak Chat  ·  "+title;Width=416;SizeToContent=SizeToContent.Height;
+   WindowStartupLocation=WindowStartupLocation.CenterScreen;ResizeMode=ResizeMode.NoResize;Topmost=true;
+   Background=new SolidColorBrush(Color.FromRgb(18,24,34));Foreground=Brushes.White;Content=panel;
+   SourceInitialized+=(s,e)=>{if(!ScreenGuard.Protect(this)){owner.ShowPrivacy(false);Title+="  ·  Yakalama koruması yok";}};
+   Label(title,19);
+  }
+  public TextBlock Label(string text,int size=14){
+   var el=new TextBlock{Text=text,TextWrapping=TextWrapping.Wrap,FontSize=size,Margin=new Thickness(0,0,0,12),Foreground=Brushes.White};
+   panel.Children.Add(el);return el;
+  }
+  public Button ActionButton(string text,Action act) {
+   var el=new Button{Content=text,Margin=new Thickness(0,8,0,0),Padding=new Thickness(10,9,10,9)};
+   el.Click+=(s,e)=>act();panel.Children.Add(el);return el;
+  }
+  public TextBox Field(int value){
+   var box=new TextBox{Text=value.ToString(),MaxLength=4,Padding=new Thickness(8,5,8,5),FontSize=16,Margin=new Thickness(0,0,0,10)};
+   panel.Children.Add(box);return box;
+  }
+ }
+ internal class PairWindow : SmallWindow {
+  readonly ComboBox adapters=new ComboBox{Margin=new Thickness(0,0,0,16),Padding=new Thickness(7)};
+  readonly TextBlock state,code;
+  readonly Button start;
+  internal PairWindow(MainWindow owner):base(owner,"Telefona bağlan"){
+   Label("İki cihazda aynı özel ağı kullan. Aşağıdaki ağı seçip kod oluştur. Kodu yalnızca kendi telefonuna gir.");
+   panel.Children.Add(adapters);
+   state=Label("Ağlar aranıyor…");
+   code=Label("",18);code.FontFamily=new FontFamily("Consolas");
+   Label("Yalnız sohbet ve görünüm aktarılır. Kodu paylaşma. Bu pencereyi kapatırsan bağlantı kesilir. Küçültebilirsin.",13);
+   start=ActionButton("Kod oluştur",()=>{if(adapters.SelectedIndex>=0)owner.Send(new{type="pair",index=adapters.SelectedIndex});});
+   start.IsEnabled=false;
+   ActionButton("Küçült",()=>WindowState=WindowState.Minimized);
+   ActionButton("Bağlantıyı kapat",Close);
+   Closed+=(s,e)=>owner.Send(new{type="unpair"});
+   Loaded+=(s,e)=>owner.Send(new{type="phones"});
+  }
+  internal void Event(Dictionary<string,object> e){
+   if((string)e["type"]=="adapters"){
+    adapters.Items.Clear();
+    foreach(var name in (IEnumerable)e["items"])adapters.Items.Add(name);
+    start.IsEnabled=adapters.Items.Count>0;
+    if(start.IsEnabled)adapters.SelectedIndex=0;
+    state.Text=start.IsEnabled?"Telefonunla aynı ağı seç.":"Özel bir yerel ağa bağlanıp tekrar aç.";
+    return;
+   }
+   switch((string)e["status"]){
+    case "ready":code.Text=(string)e["code"];state.Text="Uygulamada bu kodu gir. 12 saat geçerli.";start.Content="Kodu yenile";break;
+    case "connected":state.Text="Telefon bağlandı. Kod yenilenirse bağlantı kesilir.";break;
+    case "waiting":state.Text="Telefon bağlantısı bekleniyor…";break;
+    case "expired":state.Text="Oturum süresi doldu. Yeni kod oluştur.";code.Text="";break;
+    default:state.Text="Ağ açılamadı. Bağlantını ve 4851 numaralı bağlantı noktasını kontrol et.";code.Text="";break;
+   }
+  }
+ }
+ public partial class MainWindow {
+  StudioWindow studio;
+  PairWindow pairWindow;
+  bool checking;
+  string latest;
+  const string ReleaseSite="https://github.com/bylordwz/ortak-chat/releases/latest";
+  readonly DispatcherTimer updateTimer=new DispatcherTimer{Interval=TimeSpan.FromHours(6)};
+  internal void ShowPrivacy(bool ok) {
+   PrivacyLabel.Text=ok?"Koruma açık":"Korumayı denetle";
+   PrivacyLabel.Foreground=ok?Brushes.Aquamarine:Brushes.Orange;
+   PrivacyLabel.ToolTip=ok?"Windows yakalama koruması etkin. OBS önizlemesini kontrol et.":"Bir pencere korunamadı. Ekran yakalamak yerine oyun veya pencere kaynağını seç.";
+  }
+  void Phone(object s,RoutedEventArgs e){
+   if(!ready){Notify("Önce sunucunun başlamasını bekle.");return;}
+   if(pairWindow==null){pairWindow=new PairWindow(this);pairWindow.Closed+=(a,b)=>pairWindow=null;}
+   pairWindow.Show();pairWindow.WindowState=WindowState.Normal;pairWindow.Activate();
+  }
+  void ResizePanel(object s,RoutedEventArgs e){
+   var win=new SmallWindow(this,"Pencere boyutu");
+   win.Label("OBS kaynağının boyutunu OBS ve tema bölümünde ayarlayabilirsin.",13);
+   win.Label("Genişlik");var w=win.Field((int)ActualWidth);
+   win.Label("Yükseklik");var h=win.Field((int)ActualHeight);
+   var result=win.Label("En az "+MinWidth+" × "+MinHeight);
+   win.ActionButton("Uygula",()=>{
+    var area=SystemParameters.WorkArea;
+    if(!int.TryParse(w.Text,out var x)||!int.TryParse(h.Text,out var y)||x<MinWidth||y<MinHeight||x>area.Width||y>area.Height){
+      result.Text="Aralık "+MinWidth+" × "+MinHeight+" ile "+(int)area.Width+" × "+(int)area.Height;return;
+    }
+    WindowState=WindowState.Normal; Width=x;Height=y;
+    Left=Math.Max(area.Left,Math.Min(Left,area.Right-x));Top=Math.Max(area.Top,Math.Min(Top,area.Bottom-y));win.Close();
+   });
+   win.ShowDialog();
+  }
+  void Updates(object s,RoutedEventArgs e){
+   if(latest!=null)OfferRelease("Yeni sürüm hazır  ·  "+latest);
+   else CheckRelease(true);
+  }
+  void OfferRelease(string status){
+   var win=new SmallWindow(this,"Sürüm denetimi");
+   win.Label(status);
+   win.Label("Yüklü sürüm  "+typeof(MainWindow).Assembly.GetName().Version.ToString(3)+"\nYeni paketi resmî GitHub sayfasından indir. Programı kapatıp ZIP’i yeni bir klasöre çıkar. Ayarların korunur.");
+   win.ActionButton("GitHub sürümlerini aç",()=>{try{Process.Start(new ProcessStartInfo(ReleaseSite){UseShellExecute=true});win.Close();}catch{Notify("GitHub sayfası açılamadı.");}});
+   win.ActionButton("Kapat",win.Close);win.ShowDialog();
+  }
+  async void CheckRelease(bool manual){
+   if(checking){if(manual)Notify("Denetim sürüyor…");return;}
+   checking=true;
+   try{
+    var req=(HttpWebRequest)WebRequest.Create("https://api.github.com/repos/bylordwz/ortak-chat/releases/latest");
+    req.UserAgent="OrtakChat-Desktop";req.Accept="application/vnd.github+json";req.AllowAutoRedirect=false;
+    using(var timeout=new System.Threading.CancellationTokenSource(9000))
+    using(timeout.Token.Register(req.Abort))
+    using(var res=await req.GetResponseAsync())
+    using(var reader=new StreamReader(res.GetResponseStream())){
+     var obj=new JavaScriptSerializer{MaxJsonLength=524288}.Deserialize<Dictionary<string,object>>(await reader.ReadToEndAsync());
+     var tag=(string)obj["tag_name"];
+     if(exiting)return;
+     if(Version.TryParse(tag.TrimStart('v'),out var version)&&version>typeof(MainWindow).Assembly.GetName().Version){
+      latest=version.ToString();UpdateBtn.Content="Güncelle";UpdateBtn.Foreground=Brushes.Aquamarine;
+      Notify("Yeni sürüm hazır  ·  "+latest);
+      if(manual)OfferRelease("Yeni sürüm hazır  ·  "+latest);
+     }else if(manual)OfferRelease("Güncel sürümü kullanıyorsun.");
+    }
+   }catch{if(manual&&!exiting)OfferRelease("Sürüm kontrol edilemedi. İnternet bağlantını kontrol et.");}
+   finally{checking=false;}
+  }
+ }
+}

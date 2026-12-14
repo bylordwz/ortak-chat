@@ -4,9 +4,11 @@ Lumni ve TikTok yayınlarındaki sohbeti bir Windows penceresinde ve OBS tarayı
 
 ![Ortak Chat yayın stüdyosu ve tema seçenekleri](docs/onizleme.png)
 
-## Kurulum
+[Windows ve Android sürümlerini indir](https://github.com/bylordwz/ortak-chat/releases/latest)
 
-1. GitHub Releases bölümündeki **OrtakChat-2.1-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+## Windows ve OBS
+
+1. GitHub Releases bölümündeki **OrtakChat-2.2-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -20,9 +22,34 @@ Uygulama açıkken [yayın stüdyosundan](http://localhost:4850/) ayarları değ
 
 Windows 10 veya 11 x64, .NET Framework 4.7.2 veya üstü ve Lumni için Edge WebView2 Runtime gerekir. Node.js hazır pakete dahildir. Canlı mesaj alımı platformların erişilebilirliğine ve yayın odasına bağlıdır. Ayrıntılar [kullanım kılavuzunda](KULLANIM.txt).
 
+## Pencere ve yayın görünümü
+
+**Boyut** masaüstü penceresini boyutlandırır. **OBS ve tema** içindeki genişlik ve yükseklik alanları sohbetin kaplayacağı alanı belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü vermek için `http://localhost:4850/obs?width=380&height=650` kullanabilirsin.
+
+Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama içindeki stüdyo, telefon ayarları ve Lumni odası için otomatik açılır. OBS tarayıcı kaynağında sohbet görünür. Yakalama yöntemleri değişebilir. Yayından önce kısa bir test kaydı al. Harici tarayıcı sekmeleri ve sistem iletişim kutuları kapsam dışındadır.
+
+![Windows uygulamasındaki boyut, telefon ve sürüm düğmeleri](docs/pencere.png)
+
+## Android 8 ve üzeri
+
+1. **OrtakChat-2.2-Android.apk** dosyasını resmî sürüm sayfasından kur.
+2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → Kod oluştur** yolunu izle.
+3. Kodu telefona girip **Bağlan** düğmesine bas. Temayı ve kanalı telefonda ayrıca seçebilirsin.
+4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.
+
+Birleşik sohbet bilgisayardan gelir. Bilgisayar olmadan platformların kendi yayın sayfalarını açabilirsin. Uygulama içindeki web siteleri kendi çerezlerini ve oturum verilerini tutabilir.
+
+## Bağlantı ve gizlilik
+
+Telefon aktarımı varsayılan olarak kapalıdır. Yalnızca açıldığında seçtiğin özel ağ adresindeki TCP 4851 üzerinden bir telefona salt okunur, şifreli sohbet akışı sağlar. Kod geçici bağlantı anahtarı ve yerel adres içerir. Kodu gizli tut. Kod yenilendiğinde, panel kapandığında veya 12 saat dolduğunda oturum sonlanır. İnternete port yönlendirme yapma.
+
+## Güncellemeler
+
+Uygulama açılışta ve kullanım sırasında altı saatte bir GitHub Releases üzerinden yeni kararlı sürümü denetler. Sürüm denetiminde sohbet veya hesap adları gönderilmez. GitHub, istek yapan cihazın internet IP’sini görür. Güncelleme bulunursa **Güncelle** ile resmî sayfayı aç. Kurulum kullanıcı onayıyla yapılır. Windows’ta yeni ZIP’i ayrı klasöre çıkar. Android’de aynı imzayla yayımlanan yeni APK’yı kur.
+
 ## Yerel veriler
 
-Sunucu yalnızca bu bilgisayarda dinler. Sohbet geçmişi bellekte tutulur. Uygulama ayarları ve yerel tarayıcı profili Windows kullanıcı klasöründeki `%LOCALAPPDATA%\OrtakChatStudio` altında saklanır. Paylaşım için temiz ZIP dosyasını kullan.
+Sunucu varsayılan olarak yalnızca bu bilgisayarda dinler. Sohbet geçmişi bellekte tutulur. Uygulama ayarları ve yerel tarayıcı profili Windows kullanıcı klasöründeki `%LOCALAPPDATA%\OrtakChatStudio` altında saklanır. Paylaşım için resmî sürüm bağlantısını kullan.
 
 OBS adresindeki `localhost` yayın bilgisayarını gösterir. Lumni ve TikTok bağlantıları internet kullanır. TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlere istek gönderebilir. Profil görsellerini açtığında görseller internetten yüklenebilir.
 
@@ -30,7 +57,11 @@ OBS adresindeki `localhost` yayın bilgisayarını gösterir. Lumni ve TikTok ba
 
 [Bileşenler ve bildirimler](licenses/BILESENLER.txt) dosyasında sürümleri ve ilgili lisans metinlerinin konumlarını bulabilirsin. Hazır pakette `motor/lisanslar` ve `motor/node_modules` klasörlerini birlikte sakla. TikTok bağlantısı için kullanılan kütüphanenin [lisansında](https://github.com/zerodytrash/TikTok-Live-Connector/blob/ts-rewrite/LICENSE) OBS sohbet araçlarıyla ilgili özel hükümler bulunur.
 
-## Kaynaktan derleme
+## Kullanım koşulları
+
+Özgün uygulama [kullanım lisansına](LICENSE) tabidir. Başkalarına resmî indirme bağlantısını iletebilirsin. Üçüncü tarafların lisansları korunur.
+
+## Windows derlemesi
 
 Windows x64 üzerinde PowerShell 7, .NET 10 SDK ve Node.js 24 x64 ile çalıştır.
 
@@ -50,3 +81,14 @@ npm.cmd test --prefix motor
 ```
 
 Testler sentetik mesajlarla altı temayı, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
+
+## Android derlemesi
+
+JDK 17, Android SDK Platform 35 ve Build Tools 35.0.0 gerekir. PowerShell 7'de `JAVA_HOME` ile `ANDROID_HOME` yollarını ayarla. `ORTAK_STORE` kendi PKCS12 anahtar dosyanın yolunu, `ORTAK_PASSWORD` parolasını tutar. Anahtar takma adı `ortakchat` olmalıdır. İmzalama dosyalarını depoya koyma.
+
+```powershell
+.\android\build.ps1
+node .\tests\phone.cjs
+```
+
+Telefon testi özel ağ bağdaştırıcısı ve boş TCP 4851 bağlantı noktası ister.
