@@ -5,6 +5,8 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows;
 using Microsoft.Web.WebView2.Core;
@@ -12,6 +14,12 @@ using Microsoft.Web.WebView2.Wpf;
 
 namespace OrtakChat {
  internal enum RoomSignal { None, Joined, Left }
+
+ internal sealed class MediaJob {
+  public string MsgId = "";
+  public string MediaId = "";
+  public string MediaTur = "";
+ }
 
  internal sealed class FrameResult {
   public RoomSignal Signal;
@@ -21,10 +29,13 @@ namespace OrtakChat {
   public bool IsLeaveRequest;
   public bool IsReply;
   public readonly List<object> Rows = new List<object>();
+  public readonly List<MediaJob> MediaJobs = new List<MediaJob>();
  }
 
- // Only public room comments and gifts go to the local renderer.
+ // Only public room comments, gifts, and public room media go to the local renderer.
  internal static class RoomMessages {
+  static readonly Regex UuidRx = new Regex("^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+
   static readonly Dictionary<string, string> GiftNames = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase) {
     ["cay"] = "Çay", ["ayran"] = "Ayran", ["simit"] = "Simit", ["misir"] = "Mısır",
     ["kahve"] = "Kahve", ["dondurma"] = "Dondurma", ["lokum"] = "Lokum", ["kestane"] = "Kestane",
@@ -69,7 +80,16 @@ namespace OrtakChat {
 
   static string Limit(string s, int n) => s.Length <= n ? s : s.Substring(0, n);
 
-  internal static void Collect(object obj, List<object> output, int depth) {
+  static bool IsVisualMediaType(string mt, out string mediaKind) {
+    mediaKind = "";
+    if (string.IsNullOrWhiteSpace(mt)) return false;
+    var low = mt.Trim().ToLowerInvariant();
+    if (low == "gif" || low == "klipy") { mediaKind = "gif"; return true; }
+    if (low == "foto" || low == "resim" || low == "image") { mediaKind = "image"; return true; }
+    return false;
+  }
+
+  internal static void Collect(object obj, List<object> output, List<MediaJob> jobs, int depth) {
     if (depth > 12 || obj == null || output.Count >= 50) return;
     if (obj is Dictionary<string, object> d) {
       if (d.ContainsKey("recipient_id") || d.ContainsKey("receiver_id") || d.ContainsKey("sender_id") ||
@@ -80,16 +100,27 @@ namespace OrtakChat {
       var type = Value(d, "type");
       if (type == "") type = Value(d, "kind");
       if (name.Length != 0) {
-        string kind = "chat", text = "";
+        string kind = "chat", text = "", mediaKind = "";
+        bool mediaPending = false;
+        string mediaId = Value(d, "medya_id");
+        string mediaTur = Value(d, "medya_tur");
+
         if (type == "" || type == "message" || type == "chat") {
           text = Value(d, "content");
-          if (string.IsNullOrWhiteSpace(text) && Value(d, "medya_id") != "") {
-            var mt = Value(d, "medya_tur");
-            text = mt.IndexOf("gif", StringComparison.OrdinalIgnoreCase) >= 0 ? "[GIF]" : "[Medya]";
+          if (mediaId.Length > 0 && IsVisualMediaType(mediaTur, out var mk)) {
+            mediaKind = mk;
+            mediaPending = true;
+          } else if (string.IsNullOrWhiteSpace(text) && mediaId.Length > 0) {
+            var low = mediaTur.Trim().ToLowerInvariant();
+            text = low == "ses" ? "[Sesli mesaj]" : low == "video" ? "[Video]" : low == "dosya" ? "[Dosya]" : "[Medya]";
           }
         } else if (type == "mektup") {
           var body = Value(d, "content");
           if (!string.IsNullOrWhiteSpace(body)) text = "✉️ " + body;
+          if (mediaId.Length > 0 && IsVisualMediaType(mediaTur, out var mk)) {
+            mediaKind = mk;
+            mediaPending = true;
+          }
         } else if (type == "cheers" || type == "gift" || type == "yumurta_verildi" || type == "pro_gift" || type == "zarf") {
           kind = "gift";
           if (type == "pro_gift") {
@@ -105,32 +136,48 @@ namespace OrtakChat {
         } else {
           return;
         }
-        if (string.IsNullOrWhiteSpace(text)) return;
+        if (string.IsNullOrWhiteSpace(text) && !mediaPending) return;
+
         var avatar = Value(d, "avatar_url");
         if (avatar.Length == 0) avatar = Value(d, "avatar");
+        if (avatar.Length == 0) {
+          var uid = Value(d, "user_id").Trim();
+          if (UuidRx.IsMatch(uid)) avatar = "https://app.lumni.live/api/kisi-foto/" + uid.ToLowerInvariant();
+        }
         int.TryParse(Value(d, "level"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var level);
         var role = Value(d, "role");
         var id = Value(d, "id");
-        if (id.Length == 0 && Value(d, "created_at") != "") id = Value(d, "created_at") + name + text;
-        output.Add(new { kind, id = Limit(id, 256), text = Limit(text, 500), user = Limit(name, 50), level, avatar = Limit(avatar, 1499), mod = role == "5" || role == "10" });
+        if (id.Length == 0) {
+          var ca = Value(d, "created_at");
+          id = ca.Length > 0 ? ca + "-" + name + "-" + (mediaId.Length > 0 ? mediaId : text) : ("lm-" + Guid.NewGuid().ToString("N"));
+        }
+        var safeId = Limit(id, 256);
+        output.Add(new {
+          kind, id = safeId, text = Limit(text, 500), user = Limit(name, 50), level,
+          avatar = Limit(avatar, 1499), mod = role == "5" || role == "10",
+          media = "", mediaKind, mediaPending
+        });
+        if (mediaPending && jobs != null && mediaId.Length > 0) {
+          jobs.Add(new MediaJob { MsgId = safeId, MediaId = mediaId, MediaTur = mediaTur.Trim().ToLowerInvariant() });
+        }
         return;
       }
 
       foreach (var key in ContainerKeys) {
-        if (d.TryGetValue(key, out var item)) Collect(item, output, depth + 1);
+        if (d.TryGetValue(key, out var item)) Collect(item, output, jobs, depth + 1);
       }
     } else if (obj is IList list) {
-      foreach (var item in list) Collect(item, output, depth + 1);
+      foreach (var item in list) Collect(item, output, jobs, depth + 1);
     }
   }
 
-  static void ParseJsonObjects(string text, List<object> output) {
+  static void ParseJsonObjects(string text, List<object> output, List<MediaJob> jobs) {
     if (string.IsNullOrEmpty(text) || text.Length > 262144 || text.IndexOf("\"display_name\"", StringComparison.Ordinal) < 0) return;
     var reader = new JavaScriptSerializer { RecursionLimit = 32, MaxJsonLength = 262144 };
     int first = text.IndexOfAny(new[] { '{', '[' });
     if (first >= 0) {
       try {
-        Collect(reader.DeserializeObject(text.Substring(first)), output, 0);
+        Collect(reader.DeserializeObject(text.Substring(first)), output, jobs, 0);
         if (output.Count > 0) return;
       } catch (ArgumentException) { } catch (InvalidOperationException) { }
     }
@@ -139,7 +186,7 @@ namespace OrtakChat {
       var candidate = ExtractBalancedObject(text, idx);
       if (candidate.Length > 0) {
         if (candidate.IndexOf("\"display_name\"", StringComparison.Ordinal) >= 0) {
-          try { Collect(reader.DeserializeObject(candidate), output, 0); }
+          try { Collect(reader.DeserializeObject(candidate), output, jobs, 0); }
           catch (ArgumentException) { } catch (InvalidOperationException) { }
         }
         idx = text.IndexOf('{', idx + candidate.Length);
@@ -181,8 +228,7 @@ namespace OrtakChat {
       catch (FormatException) { return result; }
       if (bytes.Length == 0 || bytes.Length > 262144) return result;
 
-      // Supabase Realtime v2 binary userBroadcast (kind=4):
-      // [kind(1), topicLen(1), eventLen(1), metaLen(1), encoding(1), topic, event, meta, payload]
+      // Supabase Realtime v2 binary userBroadcast (kind=4)
       if (bytes.Length >= 5 && bytes[0] == 4) {
         int topicLen = bytes[1], eventLen = bytes[2], metaLen = bytes[3], encoding = bytes[4];
         int offset = 5;
@@ -194,7 +240,7 @@ namespace OrtakChat {
           result.Signal = RoomSignal.Joined;
           if (encoding == 1 && offset < bytes.Length) {
             string json = Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
-            ParseJsonObjects(json, result.Rows);
+            ParseJsonObjects(json, result.Rows, result.MediaJobs);
           }
           return result;
         }
@@ -207,7 +253,7 @@ namespace OrtakChat {
       if (fallback.IndexOf("channelflow:", StringComparison.OrdinalIgnoreCase) >= 0) {
         result.Signal = RoomSignal.Joined;
       }
-      ParseJsonObjects(fallback, result.Rows);
+      ParseJsonObjects(fallback, result.Rows, result.MediaJobs);
       return result;
     }
 
@@ -249,7 +295,7 @@ namespace OrtakChat {
         result.Signal = RoomSignal.Left;
       } else if (evt == "broadcast" || evt == "postgres_changes") {
         result.Signal = RoomSignal.Joined;
-        Collect(payload, result.Rows, 0);
+        Collect(payload, result.Rows, result.MediaJobs, 0);
       }
       return result;
     }
@@ -270,10 +316,10 @@ namespace OrtakChat {
           result.Signal = RoomSignal.Left;
         } else {
           result.Signal = RoomSignal.Joined;
-          Collect(obj, result.Rows, 0);
+          Collect(obj, result.Rows, result.MediaJobs, 0);
         }
       } else {
-        Collect(obj, result.Rows, 0);
+        Collect(obj, result.Rows, result.MediaJobs, 0);
       }
     }
     return result;
@@ -281,24 +327,108 @@ namespace OrtakChat {
 
   internal static List<object> Parse(string content) {
     var list = new List<object>();
-    ParseJsonObjects(content, list);
+    ParseJsonObjects(content, list, null);
     return list;
   }
  }
 
  public class RoomWindow : Window {
-  static readonly string VisibilityKeeperScript =
-    "(()=>{" +
-    "if(!/(^|\\.)lumni\\.live$/i.test(location.hostname))return;" +
-    "try{" +
-    "Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});" +
-    "Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});" +
-    "document.addEventListener('visibilitychange',e=>{if(e.isTrusted)e.stopImmediatePropagation();},true);" +
-    "}catch{}" +
-    "})();";
+  static readonly string BridgeScript = @"
+(()=>{
+  if(!/(^|\.)lumni\.live$/i.test(location.hostname))return;
+  try{
+    Object.defineProperty(document,'hidden',{get:()=>false,configurable:true});
+    Object.defineProperty(document,'visibilityState',{get:()=>'visible',configurable:true});
+    document.addEventListener('visibilitychange',e=>{if(e.isTrusted)e.stopImmediatePropagation();},true);
+  }catch{}
+  const ANON_KEY='sb_publishable_iWzdHfZp79npV3FFC2zxnV_ryLe1pZW';
+  let gifCfg=null;
+  const inflight=new Set();
+  function getToken(){
+    for(const store of [localStorage,sessionStorage]){
+      try{
+        for(let i=0;i<store.length;i++){
+          const k=store.key(i);
+          if(k&&k.endsWith('-auth-token')){
+            const p=JSON.parse(store.getItem(k)||'null');
+            const t=p&&(p.access_token||(p.currentSession&&p.currentSession.access_token));
+            if(typeof t==='string'&&t.length>10)return t;
+          }
+        }
+      }catch{}
+    }
+    return null;
+  }
+  async function getGifKey(){
+    if(gifCfg)return gifCfg;
+    const r=await fetch('/api/gif-ayari');
+    if(!r.ok)return null;
+    const j=await r.json();
+    if(j&&j.kaynak==='klipy'&&typeof j.anahtar==='string'&&j.anahtar){gifCfg=j.anahtar;return gifCfg;}
+    return null;
+  }
+  function blobToBase64(blob){
+    return new Promise((res,rej)=>{
+      const fr=new FileReader();
+      fr.onload=()=>{const s=String(fr.result||'');const i=s.indexOf(',');res(i>=0?s.slice(i+1):'');};
+      fr.onerror=rej;
+      fr.readAsDataURL(blob);
+    });
+  }
+  window.__ortakResolveMedia=async function(msgId,mediaId,mediaTur){
+    const key=msgId+':'+mediaId;
+    if(inflight.has(key))return;
+    inflight.add(key);
+    let sentOk=false;
+    try{
+      const token=getToken();
+      if(mediaTur==='klipy'){
+        const headers={'Content-Type':'application/json','apikey':ANON_KEY};
+        if(token)headers['Authorization']='Bearer '+token;
+        const r=await fetch('https://api.lumni.live/rest/v1/rpc/sohbet_gif_ac',{method:'POST',headers,body:JSON.stringify({p_ids:[Number(mediaId)]})});
+        if(!r.ok)return;
+        const rows=await r.json();
+        const item=Array.isArray(rows)?rows.find(x=>String(x.id)===String(mediaId)):null;
+        if(!item||item.kaynak!=='klipy'||!item.kimlik)return;
+        const gk=await getGifKey();
+        if(!gk)return;
+        const kr=await fetch('https://api.klipy.com/api/v1/'+encodeURIComponent(gk)+'/gifs/items?ids='+encodeURIComponent(item.kimlik));
+        if(!kr.ok)return;
+        const kj=await kr.json();
+        const gd=kj&&kj.data&&Array.isArray(kj.data.data)?kj.data.data[0]:null;
+        const f=gd&&gd.file;
+        const url=(f&&f.sm&&f.sm.gif&&f.sm.gif.url)||(f&&f.md&&f.md.gif&&f.md.gif.url)||(f&&f.hd&&f.hd.gif&&f.hd.gif.url)||(f&&f.md&&f.md.webp&&f.md.webp.url)||(f&&f.sm&&f.sm.webp&&f.sm.webp.url)||'';
+        if(url&&/^https:\/\//i.test(url)){
+          sentOk=true;
+          window.chrome.webview.postMessage(JSON.stringify({kind:'media-url',id:String(msgId),mediaKind:'gif',url}));
+        }
+        return;
+      }
+      if(!token)return;
+      const r=await fetch('/api/sohbet-medya/'+encodeURIComponent(String(mediaId)),{headers:{Authorization:'Bearer '+token}});
+      if(!r.ok)return;
+      const blob=await r.blob();
+      if(!blob||blob.size===0||blob.size>6*1024*1024)return;
+      const mime=(blob.type||r.headers.get('content-type')||'image/jpeg').split(';')[0].trim().toLowerCase();
+      if(!/^image\/(gif|jpeg|png|webp)$/.test(mime))return;
+      const b64=await blobToBase64(blob);
+      if(!b64)return;
+      sentOk=true;
+      window.chrome.webview.postMessage(JSON.stringify({
+        kind:'media-blob',id:String(msgId),mediaKey:'lumni-'+String(mediaId).replace(/[^a-zA-Z0-9_-]/g,''),
+        mediaKind:mediaTur==='gif'||mime==='image/gif'?'gif':'image',mime,data:b64
+      }));
+    }catch{}finally{
+      inflight.delete(key);
+      if(!sentOk){try{window.chrome.webview.postMessage(JSON.stringify({kind:'media-fail',id:String(msgId),mediaKind:mediaTur==='gif'||mediaTur==='klipy'?'gif':'image'}));}catch{}}
+    }
+  };
+})();
+";
 
   readonly MainWindow controller;
   readonly WebView2 view = new WebView2();
+  readonly JavaScriptSerializer js = new JavaScriptSerializer { RecursionLimit = 12, MaxJsonLength = 10 * 1024 * 1024 };
   readonly Dictionary<string, HashSet<string>> activeChannels = new Dictionary<string, HashSet<string>>(StringComparer.Ordinal);
   readonly HashSet<string> pendingLeaveRefs = new HashSet<string>(StringComparer.Ordinal);
   CoreWebView2DevToolsProtocolEventReceiver wsRecv, wsSent, wsClosed, httpRecv;
@@ -366,16 +496,17 @@ namespace OrtakChat {
       await view.EnsureCoreWebView2Async(env);
       if (released) return;
       var web = view.CoreWebView2;
-      web.Settings.IsWebMessageEnabled = false;
+      web.Settings.IsWebMessageEnabled = true;
       web.Settings.IsPasswordAutosaveEnabled = false;
       web.Settings.IsGeneralAutofillEnabled = false;
       web.IsMuted = true;
+      web.WebMessageReceived += OnWebMessage;
       web.NewWindowRequested += (s, e) => {
         e.Handled = true;
         if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && IsAllowedAuthHost(u)) web.Navigate(e.Uri);
       };
       web.NavigationStarting += (s, e) => { ResetRoomTracking(); };
-      await web.AddScriptToExecuteOnDocumentCreatedAsync(VisibilityKeeperScript);
+      await web.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
       if (released) return;
       await web.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":1048576,\"maxResourceBufferSize\":65536}");
       if (released) return;
@@ -394,6 +525,55 @@ namespace OrtakChat {
         MessageBox.Show(controller, "Lumni penceresi açılamadı. Microsoft Edge WebView2 Runtime kurulumunu ve internet bağlantını kontrol et.", "Lumni");
         controller.RoomFailed();
       }
+    }
+  }
+
+  void OnWebMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e) {
+    if (released || !IsLumniHost(view.Source)) return;
+    try {
+      var raw = e.TryGetWebMessageAsString();
+      if (string.IsNullOrEmpty(raw) || raw.Length > 9 * 1024 * 1024) return;
+      var msg = js.Deserialize<Dictionary<string, object>>(raw);
+      if (msg == null || !msg.TryGetValue("kind", out var kObj) || !(kObj is string kind)) return;
+
+      if (kind == "media-url") {
+        var id = msg.TryGetValue("id", out var iObj) ? iObj as string ?? "" : "";
+        var url = msg.TryGetValue("url", out var uObj) ? uObj as string ?? "" : "";
+        var mediaKind = msg.TryGetValue("mediaKind", out var mkObj) ? mkObj as string ?? "gif" : "gif";
+        if (id.Length > 0 && url.StartsWith("https://", StringComparison.OrdinalIgnoreCase)) {
+          controller.Send(new { type = "media", id, media = url, mediaKind });
+        }
+      } else if (kind == "media-fail") {
+        var id = msg.TryGetValue("id", out var iObj) ? iObj as string ?? "" : "";
+        var mediaKind = msg.TryGetValue("mediaKind", out var mkObj) ? mkObj as string ?? "image" : "image";
+        if (id.Length > 0) controller.Send(new { type = "media-fail", id, mediaKind });
+      } else if (kind == "media-blob") {
+        var id = msg.TryGetValue("id", out var iObj) ? iObj as string ?? "" : "";
+        var mediaKey = msg.TryGetValue("mediaKey", out var keyObj) ? keyObj as string ?? "" : "";
+        var mediaKind = msg.TryGetValue("mediaKind", out var mkObj) ? mkObj as string ?? "image" : "image";
+        var mime = msg.TryGetValue("mime", out var mObj) ? mObj as string ?? "image/jpeg" : "image/jpeg";
+        var b64 = msg.TryGetValue("data", out var dObj) ? dObj as string ?? "" : "";
+        var tok = controller.MediaToken;
+        if (id.Length > 0 && mediaKey.Length > 0 && b64.Length > 0 && !string.IsNullOrEmpty(tok)) {
+          Task.Run(async () => {
+            try {
+              var bytes = Convert.FromBase64String(b64);
+              await MediaLoader.UploadInternalMediaAsync(tok, mediaKey, id, mediaKind, mime, bytes).ConfigureAwait(false);
+            } catch { }
+          });
+        }
+      }
+    } catch { }
+  }
+
+  async void TriggerMediaJobs(List<MediaJob> jobs) {
+    if (released || jobs == null || jobs.Count == 0 || view.CoreWebView2 == null) return;
+    foreach (var job in jobs) {
+      try {
+        var script = "window.__ortakResolveMedia&&window.__ortakResolveMedia(" +
+                     js.Serialize(job.MsgId) + "," + js.Serialize(job.MediaId) + "," + js.Serialize(job.MediaTur) + ");";
+        await view.CoreWebView2.ExecuteScriptAsync(script);
+      } catch { }
     }
   }
 
@@ -479,6 +659,7 @@ namespace OrtakChat {
         if (!hasHistoryLoad && activeChannels.Count == 0) hasHistoryLoad = true;
         PushRoomState();
         controller.Send(new { type = "lumni", rows = frame.Rows });
+        if (frame.MediaJobs.Count > 0) TriggerMediaJobs(frame.MediaJobs);
       }
     } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (FormatException) { } catch (KeyNotFoundException) { }
   }
@@ -519,6 +700,7 @@ namespace OrtakChat {
     if (wsSent != null) wsSent.DevToolsProtocolEventReceived -= OnWsSent;
     if (wsClosed != null) wsClosed.DevToolsProtocolEventReceived -= OnWsClosed;
     if (httpRecv != null) httpRecv.DevToolsProtocolEventReceived -= OnHttpReceived;
+    try { if (view.CoreWebView2 != null) view.CoreWebView2.WebMessageReceived -= OnWebMessage; } catch { }
     try { view.Dispose(); } catch { }
     try { Close(); } catch { }
   }

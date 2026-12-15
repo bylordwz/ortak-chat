@@ -73,7 +73,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.2.2";
+        String ver="2.2.3";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         release=button(ver,false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);

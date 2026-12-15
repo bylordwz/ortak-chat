@@ -21,12 +21,13 @@
      <Grid Margin="0,10,2,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
       <Button Content="✦  Lumni" x:Name="RoomBtn" Background="#413454" Foreground="#EBD3FF" Click="OpenRoom" ToolTip="Kendi Lumni odanı aç"/>
-      <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="Görünümü ayarla ve TikTok hesabı ekle"/>
+      <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="OBS görünümünü ayarla ve TikTok hesabı ekle"/>
       <Button Grid.Column="2" Margin="0" Content="URL’yi kopyala" Click="CopyUrl" Background="#86F5CD" Foreground="#0B2B23" ToolTip="OBS tarayıcı kaynağı adresini kopyala"/>
      </Grid>
      <DockPanel Margin="1,8,0,0" LastChildFill="True">
       <Button DockPanel.Dock="Right" Name="UpdateBtn" Content="Sürüm" Padding="7,4" FontSize="11" Click="Updates" ToolTip="GitHub sürümlerini denetle"/>
       <Button DockPanel.Dock="Right" Content="Telefon" Padding="7,4" FontSize="11" Click="Phone" ToolTip="Aynı ağdaki Android uygulamasını bağla"/>
+      <Button DockPanel.Dock="Right" Name="PanelBtn" Content="Panel" Padding="7,4" FontSize="11" Click="PanelStyle" ToolTip="Yayıncı okuma paneli görünümünü ve yazı tipini ayrı ayarla"/>
       <Button DockPanel.Dock="Right" Content="Boyut" Padding="7,4" FontSize="11" Click="ResizePanel" ToolTip="Pencerenin genişliğini ve yüksekliğini gir"/>
       <TextBlock Name="PrivacyLabel" FontSize="11" Margin="2,0,0,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" Foreground="#86F5CD" Text="Koruma"/>
      </DockPanel>

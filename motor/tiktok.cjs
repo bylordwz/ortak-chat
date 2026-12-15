@@ -1,5 +1,53 @@
 'use strict';
 const {TikTokLiveConnection} = require('tiktok-live-connector');
+
+function collectUrls(src, out) {
+  if (!src) return;
+  if (typeof src === 'string') {
+    const u = src.trim();
+    if (/^https:\/\//i.test(u)) out.push(u);
+    else if (/^http:\/\//i.test(u)) out.push('https://' + u.slice(7));
+    return;
+  }
+  if (Array.isArray(src)) {
+    for (const item of src) collectUrls(item, out);
+    return;
+  }
+  if (typeof src === 'object') {
+    collectUrls(src.urlList, out);
+    collectUrls(src.url, out);
+    collectUrls(src.urls, out);
+    collectUrls(src.imageUrl, out);
+  }
+}
+
+function pickBestUrl(candidates) {
+  const urls = [];
+  for (const c of candidates) collectUrls(c, urls);
+  if (!urls.length) return '';
+  return (
+    urls.find(u => /100x100/i.test(u) && /\.(jpe?g|png)(?:[?#]|$)/i.test(u)) ||
+    urls.find(u => /\.(jpe?g|png)(?:[?#]|$)/i.test(u)) ||
+    urls.find(u => /100x100/i.test(u) && /\.webp(?:[?#]|$)/i.test(u)) ||
+    urls.find(u => /\.webp(?:[?#]|$)/i.test(u)) ||
+    urls.find(u => !/\.(heic|avif)(?:[?#]|$)/i.test(u)) ||
+    urls[0]
+  );
+}
+
+function pickEmoteMedia(data) {
+  const list = Array.isArray(data?.emoteList) ? data.emoteList : (Array.isArray(data?.emotes) ? data.emotes : []);
+  for (const item of list) {
+    const em = item?.emote || item;
+    const url = pickBestUrl([em?.image, item?.emoteImageUrl, em?.imageUrl]);
+    if (url) {
+      const animated = !!(em?.image?.isAnimated) || /\.(gif|webp)(?:[?#]|$)/i.test(url);
+      return { media: url, mediaKind: animated ? 'gif' : 'image' };
+    }
+  }
+  return { media: '', mediaKind: '' };
+}
+
 function init(push,report) {
   const rooms=new Map();
   function connect(name,room) {
@@ -17,7 +65,7 @@ function init(push,report) {
     try {
       const conn=room.conn=new TikTokLiveConnection(name,{processInitialData:false,enableExtendedGiftInfo:false});
       const active=()=>rooms.get(name)===room&&room.conn===conn;
-      function publish(data,kind,txt,suffix='') {
+      function publish(data,kind,txt,suffix='',extra={}) {
         if(!active())return;
         const u=data?.user || data || {};
         const badgeList=Array.isArray(u.badgeList)?u.badgeList:(Array.isArray(data?.userBadges)?data.userBadges:[]);
@@ -32,14 +80,24 @@ function init(push,report) {
           }
         }
         level=level||Number(u.payGrade?.level)||Number(u.fansClub?.data?.level)||Number(data?.gifterLevel)||0;
-        const image=u.avatarThumb||u.avatarMedium||u.profilePicture;
-        const avatar=(Array.isArray(image)?image[0]:(image?.url?.[0]||image?.urlList?.[0]||image?.urls?.[0]))||data.profilePictureUrl||'';
+        const avatar=pickBestUrl([
+          u.avatarThumb, u.avatarMedium, u.avatarLarge,
+          u.profilePicture, u.profilePictureMedium, u.profilePictureLarge,
+          data?.profilePictureUrl, data?.userDetails?.profilePictureUrls
+        ]);
         const id=String(data.common?.msgId||data.msgId||'');
         push({platform:'tiktok',kind,id:id?name+'-'+id+suffix:'',text:txt,
-          user:u.nickname||u.uniqueId||data.nickname||'İzleyici',avatar,
-          level,mod:!!(u.userAttr?.isAdmin||data.isModerator||badgeMod)});
+          user:u.nickname||u.uniqueId||u.displayId||data.nickname||'İzleyici',avatar,
+          level,mod:!!(u.userAttr?.isAdmin||data.isModerator||badgeMod),...extra});
       }
-      conn.on('chat',d=>publish(d,'chat',d.comment));
+      conn.on('chat',d=>{
+        const em=pickEmoteMedia(d);
+        publish(d,'chat',d.comment||'', '', em);
+      });
+      conn.on('emote',d=>{
+        const em=pickEmoteMedia(d);
+        if(em.media) publish(d,'chat','', '-em', em);
+      });
       conn.on('gift',d=>{
         if(Number(d.giftDetails?.giftType??d.giftType)===1 && !d.repeatEnd)return;
         const count=Number(d.repeatCount)||1;

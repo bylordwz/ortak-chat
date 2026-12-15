@@ -20,17 +20,41 @@ namespace OrtakChat {
   public int width {get;set;}=460;
   public int height {get;set;}=720;
   public string theme {get;set;}="gece";
+  public string font {get;set;}="default";
   public int size {get;set;}=19;
   public int opacity {get;set;}=88;
+  public bool avatar {get;set;}=true;
   public bool badges {get;set;}=true;
   public bool gifts {get;set;}=true;
+  public bool media {get;set;}=true;
+  public string source {get;set;}="all";
+ }
+ public class PanelLook {
+  public string theme {get;set;}="gece";
+  public string font {get;set;}="default";
+  public int size {get;set;}=16;
+  public int opacity {get;set;}=88;
+  public int bgOpacity {get;set;}=62;
+  public int limit {get;set;}=24;
+  public int duration {get;set;}=0;
+  public bool avatar {get;set;}=true;
+  public bool badges {get;set;}=true;
+  public bool gifts {get;set;}=true;
+  public bool media {get;set;}=true;
+  public bool bold {get;set;}=false;
+  public bool timestamps {get;set;}=false;
   public string source {get;set;}="all";
  }
  public class ChatRow {
+  public string id {get;set;}
   public string platform {get;set;}
   public string kind {get;set;}
   public string user {get;set;}
   public string text {get;set;}
+  public string avatar {get;set;}
+  public string media {get;set;}
+  public string mediaKind {get;set;}
+  public bool mediaPending {get;set;}
   public int level {get;set;}
   public bool mod {get;set;}
   public long ts {get;set;}
@@ -44,9 +68,11 @@ namespace OrtakChat {
  public partial class MainWindow : Window {
   internal static readonly string Folder=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"OrtakChatStudio");
   const string Site="http://localhost:4850";
+  internal string MediaToken {get;private set;}
   readonly JavaScriptSerializer json=new JavaScriptSerializer();
   readonly List<ChatRow> rows=new List<ChatRow>();
   Look look=new Look();
+  PanelLook panel=new PanelLook();
   Live state=new Live();
   Process motor;
   StreamWriter input;
@@ -54,7 +80,7 @@ namespace OrtakChat {
   IntPtr hwnd;
   bool locked,registered,exiting,ready,failed;
   readonly DispatcherTimer toast=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
-  readonly DispatcherTimer testTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(8)};
+  readonly DispatcherTimer expireTimer=new DispatcherTimer();
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
   [DllImport("user32.dll")] static extern int SetWindowLong(IntPtr h,int index,int value);
   [DllImport("user32.dll")] static extern bool RegisterHotKey(IntPtr h,int id,uint modifiers,uint key);
@@ -71,9 +97,9 @@ namespace OrtakChat {
          Left=p.x;Top=p.y;Width=p.w;Height=p.h;
       }
     }catch{}
-    RoomBtn.IsEnabled=StyleBtn.IsEnabled=false;
+    RoomBtn.IsEnabled=StyleBtn.IsEnabled=PanelBtn.IsEnabled=false;
     toast.Tick+=(s,e)=>{toast.Stop();ShowState();};
-    testTimer.Tick+=(s,e)=>{testTimer.Stop();Redraw();};
+    expireTimer.Tick+=(s,e)=>{expireTimer.Stop();Redraw();};
     SourceInitialized+=(s,e)=>{
       hwnd=new WindowInteropHelper(this).Handle;
       ShowPrivacy(ScreenGuard.Protect(this));
@@ -122,13 +148,30 @@ namespace OrtakChat {
       var m=json.Deserialize<Dictionary<string,object>>(line);
       switch((string)m["type"]){
         case "init":
-          ready=RoomBtn.IsEnabled=StyleBtn.IsEnabled=true;
-          look=json.ConvertToType<Look>(m["style"]);state=json.ConvertToType<Live>(m["state"]);ShowState();Redraw();break;
+          ready=RoomBtn.IsEnabled=StyleBtn.IsEnabled=PanelBtn.IsEnabled=true;
+          if(m.ContainsKey("mediaToken")&&m["mediaToken"] is string mt)MediaToken=mt;
+          look=json.ConvertToType<Look>(m["style"]);
+          if(m.ContainsKey("panel")&&m["panel"]!=null)panel=json.ConvertToType<PanelLook>(m["panel"]);
+          state=json.ConvertToType<Live>(m["state"]);
+          ApplyShell();ShowState();Redraw();break;
         case "adapters":case "mobile":pairWindow?.Event(m);break;
         case "error":Fail();break;
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
-        case "style":look=json.ConvertToType<Look>(m["value"]);Redraw();break;
+        case "style":look=json.ConvertToType<Look>(m["value"]);break;
+        case "panel":panel=json.ConvertToType<PanelLook>(m["value"]);ApplyShell();Redraw();break;
         case "clear":rows.Clear();Redraw();break;
+        case "media":
+          var mid=m.ContainsKey("id")?m["id"] as string:"";
+          var murl=m.ContainsKey("media")?m["media"] as string:"";
+          var mkind=m.ContainsKey("mediaKind")?m["mediaKind"] as string:"image";
+          if(!string.IsNullOrEmpty(mid)){
+            bool hit=false;
+            foreach(var r in rows){
+              if(r.id==mid){r.media=murl??"";r.mediaKind=mkind;r.mediaPending=false;hit=true;}
+            }
+            if(hit&&WindowState!=WindowState.Minimized)PatchCardMedia(mid,murl??"");
+          }
+          break;
         case "reset":
         case "rows":
           bool reset=(string)m["type"]=="reset";
@@ -136,7 +179,6 @@ namespace OrtakChat {
           if(reset)rows.Clear();
           rows.AddRange(incoming);
           if(rows.Count>50)rows.RemoveRange(0,rows.Count-50);
-          if(incoming.Any(r=>r.kind=="test")) {testTimer.Stop();testTimer.Start();}
           if(WindowState==WindowState.Minimized)break;
           if(reset)Redraw();
           else Append(incoming);
@@ -145,11 +187,33 @@ namespace OrtakChat {
     }catch(InvalidOperationException){}catch(ArgumentException){}
   }
   static readonly Dictionary<string,SolidColorBrush> palette=new Dictionary<string,SolidColorBrush>();
+  static readonly Dictionary<string,FontFamily> fontCache=new Dictionary<string,FontFamily>(StringComparer.OrdinalIgnoreCase);
   static SolidColorBrush ColorBrush(string hex,int opacity=100) {
+    opacity=Math.Max(0,Math.Min(100,opacity));
     var key=hex+opacity;
     if(palette.TryGetValue(key,out var brush))return brush;
     var c=(Color)ColorConverter.ConvertFromString(hex);
     c.A=(byte)(255*opacity/100);var b=new SolidColorBrush(c);b.Freeze();palette[key]=b;return b;
+  }
+  static FontFamily ResolveFont(string font,string theme) {
+    string family;
+    switch(font??"default"){
+      case "segoe":family="Segoe UI";break;
+      case "arial":family="Arial";break;
+      case "verdana":family="Verdana";break;
+      case "trebuchet":family="Trebuchet MS";break;
+      case "tahoma":family="Tahoma";break;
+      case "georgia":family="Georgia";break;
+      case "consolas":family="Consolas";break;
+      default:family=theme=="terminal"?"Consolas":theme=="kagit"?"Georgia":"Segoe UI";break;
+    }
+    if(!fontCache.TryGetValue(family,out var ff)){ff=new FontFamily(family);fontCache[family]=ff;}
+    return ff;
+  }
+  static string ResolveMediaUrl(string url){
+    if(string.IsNullOrEmpty(url))return "";
+    if(url.StartsWith("/media/",StringComparison.Ordinal))return Site+url;
+    return url;
   }
   static readonly Dictionary<string,string[]> colors=new Dictionary<string,string[]>{
     ["gece"]=new[]{"#101622","#CBB0FF","#69E9D6","#FFFFFF"},
@@ -159,27 +223,134 @@ namespace OrtakChat {
     ["seker"]=new[]{"#FFE1F0","#9C285C","#354D98","#281C39"},
     ["sade"]=new[]{"#121921","#E2C6FF","#8AFFE6","#FFFFFF"}
   };
+  void ApplyShell(){
+    Shell.Background=ColorBrush("#0B1019",locked?1:Math.Max(0,Math.Min(100,panel.bgOpacity)));
+  }
+  async void LoadCardAvatar(Border avatarBox,string url){
+    var bmp=await MediaLoader.LoadAvatarAsync(url);
+    if(bmp==null||exiting)return;
+    avatarBox.Child=null;
+    avatarBox.Background=new ImageBrush(bmp){Stretch=Stretch.UniformToFill};
+  }
+  async void LoadCardMedia(Border holder,string rawUrl){
+    var fullUrl=ResolveMediaUrl(rawUrl);
+    if(string.IsNullOrEmpty(fullUrl))return;
+    var decoded=await MediaLoader.LoadMediaAsync(fullUrl);
+    if(decoded==null||exiting){holder.Visibility=Visibility.Collapsed;return;}
+    var img=new Image{MaxWidth=250,MaxHeight=164,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left};
+    RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);
+    MediaLoader.Attach(img,decoded,this);
+    holder.Child=img;
+    holder.Visibility=Visibility.Visible;
+    Scroll.ScrollToEnd();
+  }
+  void PatchCardMedia(string msgId,string rawUrl){
+    if(!panel.media)return;
+    foreach(UIElement child in Chat.Children){
+      if(child is Border card && card.Tag is Tuple<string,Border> info && info.Item1==msgId){
+        if(string.IsNullOrEmpty(rawUrl)){info.Item2.Child=null;info.Item2.Visibility=Visibility.Collapsed;}
+        else LoadCardMedia(info.Item2,rawUrl);
+      }
+    }
+  }
   Border Card(ChatRow r) {
-    if(!colors.TryGetValue(look.theme??"",out var pal))pal=colors["gece"];
-    bool lumni=r.platform=="lumni",light=look.theme=="kagit"||look.theme=="seker";
+    var theme=panel.theme??"gece";
+    if(!colors.TryGetValue(theme,out var pal))pal=colors["gece"];
+    bool lumni=r.platform=="lumni",light=theme=="kagit"||theme=="seker";
     var accent=ColorBrush(r.kind=="gift"?(light?"#803900":"#FFC756"):pal[lumni?1:2]);
+    int cardOpacity=Math.Max(0,Math.Min(100,panel.opacity));
+    int fontSize=Math.Max(11,Math.Min(36,panel.size));
+    var ff=ResolveFont(panel.font,theme);
+
     var box=new Border {Margin=new Thickness(1,0,1,4),Padding=new Thickness(9,6,9,6),
-      CornerRadius=new CornerRadius(look.theme=="terminal"?0:look.theme=="seker"?15:7),
-      BorderBrush=accent,BorderThickness=look.theme=="neon"?new Thickness(1):new Thickness(look.theme=="sade"?0:3,0,0,0),
-      Background=ColorBrush(look.theme=="seker"&&!lumni?"#E0ECFF":pal[0],look.theme=="sade"?0:Math.Max(light?70:0,look.opacity))};
-    var text=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=Math.Max(12,look.size*.85),
-      FontFamily=new FontFamily(look.theme=="terminal"?"Consolas":"Segoe UI"),Foreground=ColorBrush(pal[3])};
-    string badges=look.badges?((r.mod?"MOD  ":"")+(r.level>0?"★"+r.level+"  ":"")):"";
-    text.Inlines.Add(new Run((lumni?"✦  ":"♪  ")+badges+r.user+"  "){FontWeight=FontWeights.Bold,Foreground=accent});
-    text.Inlines.Add(new Run(r.text));box.Child=text;return box;
+      CornerRadius=new CornerRadius(theme=="terminal"?0:theme=="seker"?15:7),
+      BorderBrush=accent,BorderThickness=theme=="neon"?new Thickness(1):new Thickness(theme=="sade"?0:3,0,0,0),
+      Background=ColorBrush(theme=="seker"&&!lumni?"#E0ECFF":pal[0],theme=="sade"?0:Math.Max(light?70:0,cardOpacity))};
+
+    var contentStack=new StackPanel{Orientation=Orientation.Vertical};
+    var text=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=fontSize,FontFamily=ff,Foreground=ColorBrush(pal[3])};
+    if(panel.timestamps && r.ts>0){
+      var stamp=DateTimeOffset.FromUnixTimeMilliseconds(r.ts).ToLocalTime().ToString("HH:mm");
+      text.Inlines.Add(new Run(stamp+"  "){FontSize=Math.Max(10,fontSize*0.78),Foreground=ColorBrush(light?"#4E5968":"#9AA8BC")});
+    }
+    string badges=panel.badges?((r.mod?"MOD  ":"")+(r.level>0?"★"+r.level+"  ":"")):"";
+    text.Inlines.Add(new Run((lumni?"✦  ":"♪  ")+badges+(r.user??"İzleyici")+(string.IsNullOrEmpty(r.text)?"":"  ")){FontWeight=FontWeights.Bold,Foreground=accent});
+    if(!string.IsNullOrEmpty(r.text)){
+      text.Inlines.Add(new Run(r.text){FontWeight=panel.bold?FontWeights.SemiBold:FontWeights.Normal});
+    }
+    contentStack.Children.Add(text);
+
+    var mediaHolder=new Border{
+      Margin=new Thickness(0,5,0,0),CornerRadius=new CornerRadius(7),ClipToBounds=true,
+      HorizontalAlignment=HorizontalAlignment.Left,Visibility=Visibility.Collapsed
+    };
+    if(panel.media){
+      if(!string.IsNullOrEmpty(r.media)){
+        LoadCardMedia(mediaHolder,r.media);
+      }else if(r.mediaPending){
+        mediaHolder.Child=new TextBlock{
+          Text=r.mediaKind=="gif"?"GIF yükleniyor…":"Resim yükleniyor…",
+          FontSize=Math.Max(11,fontSize*0.8),FontStyle=FontStyles.Italic,
+          Foreground=ColorBrush(light?"#4E5968":"#9AA8BC")
+        };
+        mediaHolder.Visibility=Visibility.Visible;
+      }
+      contentStack.Children.Add(mediaHolder);
+    }
+    if(!string.IsNullOrEmpty(r.id))box.Tag=Tuple.Create(r.id,mediaHolder);
+
+    if(panel.avatar){
+      double avSize=Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
+      string initial=!string.IsNullOrWhiteSpace(r.user)?r.user.Trim().Substring(0,1).ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")):"?";
+      var av=new Border{
+        Width=avSize,Height=avSize,Margin=new Thickness(0,1,8,0),
+        CornerRadius=new CornerRadius(theme=="terminal"?0:avSize/2),
+        BorderBrush=accent,BorderThickness=new Thickness(1),
+        Background=ColorBrush(light?"#FFFFFF":"#292943",light?75:100),
+        VerticalAlignment=VerticalAlignment.Top,ClipToBounds=true,
+        Child=new TextBlock{Text=initial,FontSize=Math.Max(11,avSize*0.48),FontWeight=FontWeights.Bold,
+          Foreground=accent,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}
+      };
+      if(!string.IsNullOrEmpty(r.avatar))LoadCardAvatar(av,r.avatar);
+      var dock=new DockPanel{LastChildFill=true};
+      DockPanel.SetDock(av,Dock.Left);
+      dock.Children.Add(av);
+      dock.Children.Add(contentStack);
+      box.Child=dock;
+    }else{
+      box.Child=contentStack;
+    }
+    return box;
+  }
+  long Expiry(ChatRow m){
+    if(m.kind=="test")return m.ts+8000;
+    if(panel.duration>0)return m.ts+panel.duration*1000L;
+    return long.MaxValue;
+  }
+  void ScheduleExpiry(long now){
+    expireTimer.Stop();
+    long next=long.MaxValue;
+    foreach(var m in rows){
+      if(!(panel.source=="all"||panel.source==m.platform))continue;
+      if(!panel.gifts&&m.kind=="gift")continue;
+      if(!panel.media&&string.IsNullOrEmpty(m.text))continue;
+      long exp=Expiry(m);
+      if(exp>now&&exp<next)next=exp;
+    }
+    if(next<long.MaxValue){
+      expireTimer.Interval=TimeSpan.FromMilliseconds(Math.Max(50,Math.Min(600000,next-now+25)));
+      expireTimer.Start();
+    }
   }
   void Append(IEnumerable<ChatRow> inputRows) {
     long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-    var show=inputRows.Where(m=>(look.source=="all"||look.source==m.platform)&&(look.gifts||m.kind!="gift")&&(m.kind!="test"||m.ts+7900>now)).ToArray();
-    for(int i=Math.Max(0,show.Length-24);i<show.Length;i++) Chat.Children.Add(Card(show[i]));
-    if(Chat.Children.Count>24)Chat.Children.RemoveRange(0,Chat.Children.Count-24);
+    int limit=Math.Max(4,Math.Min(50,panel.limit));
+    var show=inputRows.Where(m=>(panel.source=="all"||panel.source==m.platform)&&(panel.gifts||m.kind!="gift")&&(panel.media||!string.IsNullOrEmpty(m.text))&&Expiry(m)>now).ToArray();
+    for(int i=Math.Max(0,show.Length-limit);i<show.Length;i++) Chat.Children.Add(Card(show[i]));
+    if(Chat.Children.Count>limit)Chat.Children.RemoveRange(0,Chat.Children.Count-limit);
     Welcome.Visibility=Chat.Children.Count==0?Visibility.Visible:Visibility.Collapsed;
     Scroll.ScrollToEnd();
+    ScheduleExpiry(now);
   }
   void Redraw(){Chat.Children.Clear();if(WindowState!=WindowState.Minimized)Append(rows);}
   void ShowState(){
@@ -203,13 +374,17 @@ namespace OrtakChat {
     var r=room;room=null;r?.Release();Send(new {type="room",value="off"});ShowState();
   }
   void Clear(object s,RoutedEventArgs e)=>Send(new{type="clear"});
-  void Studio(object s,RoutedEventArgs e){
+  void OpenStudio(string targetUrl){
     if(studio==null){
-      studio=new StudioWindow(this,Site+"/");
+      studio=new StudioWindow(this,Site+"/",targetUrl);
       studio.Closed+=(a,b)=>studio=null;
+    }else{
+      studio.OpenUrl(targetUrl);
     }
     studio.Show();studio.WindowState=WindowState.Normal;studio.Activate();
   }
+  void Studio(object s,RoutedEventArgs e)=>OpenStudio(Site+"/");
+  void PanelStyle(object s,RoutedEventArgs e)=>OpenStudio(Site+"/?tab=panel");
   void CopyUrl(object s,RoutedEventArgs e){
     try{Clipboard.SetText(Site+"/obs");Notify("OBS adresi kopyalandı   •   "+look.width+" × "+look.height+" px");}
     catch{Notify(Site+"/obs");}
@@ -225,11 +400,11 @@ namespace OrtakChat {
     locked=!locked;
     int flags=GetWindowLong(hwnd,-20);
     SetWindowLong(hwnd,-20,locked?flags|0x20:flags&~0x20);
-    Header.Opacity=Footer.Opacity=locked?.28:1;Shell.Background=ColorBrush("#0B1019",locked?1:62);
+    Header.Opacity=Footer.Opacity=locked?.28:1;ApplyShell();
     toast.Stop();ShowState();
   }
   void Finish(object s,CancelEventArgs e){
-    exiting=true;updateTimer.Stop();studio?.Close();pairWindow?.Close();
+    exiting=true;updateTimer.Stop();expireTimer.Stop();studio?.Close();pairWindow?.Close();
     if(registered)UnregisterHotKey(hwnd,4850);
     room?.Release();
     try{input?.Close();}catch{}

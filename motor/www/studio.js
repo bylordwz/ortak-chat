@@ -1,16 +1,19 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade'};
-const defaults={width:460,height:720,theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:false,badges:true,gifts:true,motion:false,source:'all'};
+const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,source:'all'};
+const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[
   ['lumni','Eylül','Bugün hangi haritadayız?',12],
   ['tiktok','Can','Son tur bayağı iyiydi 🔥',0],
   ['lumni','Deniz','Herkese iyi yayınlar!',21,true],
   ['tiktok','Mavi','Bir el daha oynayalım mı? 👀',8]
 ].map(([platform,user,text,level,mod])=>({platform,user,text,level,mod,kind:'chat',demo:true}));
-const ranges=['size','opacity','limit','duration'];
-const checks=['avatar','badges','gifts','motion'];
-let config={...defaults},live=[],demo=true,accounts=[],connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+const ranges=['size','opacity','limit','duration','bgOpacity'];
+const checks=['avatar','media','badges','gifts','motion','bold','timestamps'];
+let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts=[],connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+let activeTarget=new URLSearchParams(location.search).get('tab')==='panel'?'panel':'obs';
+const current=()=>activeTarget==='panel'?panelConfig:config;
 const preview=makeStream($('preview'));
 const eventSource=new EventSource('/studio-events');
 let seed=349;
@@ -35,48 +38,75 @@ function show() {
  const list=demo?samples:live;
  preview.replace(list);
  $('real').classList.toggle('active',!demo);$('sample').classList.toggle('active',demo);
- $('tag').textContent=demo?'ÖRNEK MESAJLAR':'CANLI SOHBET';
+ const isPanel=activeTarget==='panel';
+ $('tag').textContent=isPanel?(demo?'OKUMA PANELİ · ÖRNEK':'OKUMA PANELİ · CANLI'):(demo?'ÖRNEK MESAJLAR':'CANLI SOHBET');
  $('empty').hidden=demo||!!$('preview').childElementCount;
 }
 new MutationObserver(()=>$('empty').hidden=demo||!!$('preview').childElementCount).observe($('preview'),{childList:true});
 $('sample').onclick=()=>{demo=true;show();};$('real').onclick=()=>{demo=false;show();};
 function paint(){
+ const isPanel=activeTarget==='panel';
+ const active=current();
+ $('tabObs').classList.toggle('active',!isPanel);$('tabObs').setAttribute('aria-selected',!isPanel);
+ $('tabPanel').classList.toggle('active',isPanel);$('tabPanel').setAttribute('aria-selected',isPanel);
+ $('bgOpacityWrap').hidden=!isPanel;
+ $('boldWrap').hidden=!isPanel;
+ $('timestampsWrap').hidden=!isPanel;
+ $('copyObs').hidden=!isPanel;
+ $('motionWrap').hidden=isPanel;
+ $('demoHint').textContent=isPanel?'Bu ayarlar yalnızca masaüstü okuma panelini değiştirir.':'Bu zemin OBS’de görünmez.';
+ $('size').min=isPanel?11:13;$('size').max=isPanel?36:34;
+ $('limit').min=isPanel?4:1;$('limit').max=isPanel?50:16;
  for(const b of $('themes').children){
-   const on=b.dataset.theme===config.theme;
+   const on=b.dataset.theme===active.theme;
    b.classList.toggle('selected',on);b.setAttribute('aria-pressed',on);
  }
  for(const k of ranges){
-   const slider=$(k),v=config[k];slider.value=v;
+   if(k==='bgOpacity'&&!isPanel)continue;
+   const slider=$(k),v=active[k];slider.value=v;
    slider.style.setProperty('--pos',(v-slider.min)/(slider.max-slider.min)*100+'%');
-   slider.parentElement.querySelector('output').textContent=({size:v+' px',opacity:config.theme==='sade'?'Kapalı':'%'+v,limit:v+' mesaj',duration:v?v+' sn':'Süresiz'})[k];
+   slider.parentElement.querySelector('output').textContent=({size:v+' px',opacity:active.theme==='sade'?'Kapalı':'%'+v,bgOpacity:'%'+v,limit:v+' mesaj',duration:v?v+' sn':'Süresiz'})[k];
  }
- $('opacity').disabled=config.theme==='sade';
- for(const k of checks)$(k).checked=config[k];
- $('source').value=config.source;
+ $('opacity').disabled=active.theme==='sade';
+ for(const k of checks)if(k in active)$(k).checked=!!active[k];
+ $('source').value=active.source;
+ $('font').value=active.font||'default';
  for(const k of ['width','height'])if(document.activeElement!==$(k))$(k).value=config[k];
  const box=$('preview');
- box.style.maxWidth=config.width+'px';box.style.maxHeight=config.height+'px';
- preview.set(config);show();
+ box.classList.toggle('panel-shell',isPanel);
+ if(isPanel){
+   box.style.maxWidth='404px';box.style.maxHeight='535px';
+   box.style.background='rgba(11,16,25,'+(panelConfig.bgOpacity/100)+')';
+ }else{
+   box.style.maxWidth=config.width+'px';box.style.maxHeight=config.height+'px';
+   box.style.background='';
+ }
+ preview.set(isPanel?{...panelConfig,motion:false}:config);show();
 }
 async function post(route,body={}) {
  if(!connected)throw Error('offline');
  const res=await fetch(route,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
  if(!res.ok)throw Error('failed');
 }
+function savePayload(){return {...config,panel:panelConfig};}
 async function save(){
  if(!dirty || saving || !connected)return;
- const current=revision;
+ const currentRev=revision;
  saving=true;
  try{
-   await post('/save',config);
-   if(current===revision){dirty=false;$('save').textContent='✓ Değişiklikler kaydedildi';}
+   await post('/save',savePayload());
+   if(currentRev===revision){dirty=false;$('save').textContent='✓ Değişiklikler kaydedildi';}
  }catch{$('save').textContent='Kaydedilemedi';toast('Uygulamayı ve klasör izinlerini kontrol et.');}
- finally{saving=false;if(current!==revision)save();}
+ finally{saving=false;if(currentRev!==revision)save();}
 }
-function change(patch) {
- config={...config,...patch};paint();revision++;dirty=true;
+function change(patch,target=activeTarget) {
+ if(target==='panel') panelConfig={...panelConfig,...patch};
+ else config={...config,...patch};
+ paint();revision++;dirty=true;
  $('save').textContent='Kaydediliyor…';clearTimeout(saveTimer);saveTimer=setTimeout(save,210);
 }
+$('tabObs').onclick=()=>{activeTarget='obs';paint();};
+$('tabPanel').onclick=()=>{activeTarget='panel';paint();};
 for(const [key,title] of Object.entries(themeNames)){
  const b=document.createElement('button');b.className='theme '+key;b.dataset.theme=key;
  const art=document.createElement('div');art.className='swatch';
@@ -88,14 +118,19 @@ for(const k of ['width','height']){
  field.onchange=()=>{
   const raw=field.valueAsNumber;
   const n=Number.isFinite(raw)?Math.max(Number(field.min),Math.min(Number(field.max),Math.round(raw))):config[k];
-  field.value=n;change({[k]:n});
+  field.value=n;change({[k]:n},'obs');
  };
  field.onkeydown=e=>{if(e.key==='Enter')field.blur();};
 }
 for(const k of ranges)$(k).oninput=()=>change({[k]:Number($(k).value)});
 for(const k of checks)$(k).onchange=()=>change({[k]:$(k).checked});
 $('source').onchange=()=>change({source:$('source').value});
-$('reset').onclick=()=>change(defaults);
+$('font').onchange=()=>change({font:$('font').value});
+$('reset').onclick=()=>change(activeTarget==='panel'?panelDefaults:defaults);
+$('copyObs').onclick=()=>{
+ change({theme:config.theme,font:config.font||'default',size:config.size,opacity:config.opacity,avatar:config.avatar,media:config.media,badges:config.badges,gifts:config.gifts,source:config.source},'panel');
+ toast('OBS görünümü okuma paneline kopyalandı.');
+};
 $('channels').onclick=()=>{$('users').value=accounts.map(x=>'@'+x).join(', ');$('warn').textContent='';$('dialog').showModal();};
 $('close').onclick=()=>$('dialog').close();
 $('connect').onsubmit=async e=>{
@@ -131,16 +166,22 @@ eventSource.onmessage=e=>{
  const m=JSON.parse(e.data);
  switch(m.type){
   case 'init':connected=true;accounts=m.accounts;state(m.state);live=m.rows;
-    if(!dirty){config=m.style;$('save').textContent='Otomatik kayıt açık';}else save();
+    if(!dirty){
+      config={...defaults,...m.style};
+      if(m.panel)panelConfig={...panelDefaults,...m.panel};
+      $('save').textContent='Otomatik kayıt açık';
+    }else save();
     paint();break;
   case 'accounts':accounts=m.value;break;
-  case 'style':if(!dirty){config=m.value;paint();}break;
+  case 'style':if(!dirty){config={...defaults,...m.value};paint();}break;
+  case 'panel':if(!dirty){panelConfig={...panelDefaults,...m.value};paint();}break;
   case 'rows':live=live.concat(m.value).slice(-50);if(!demo)preview.add(m.value);break;
+  case 'media':for(const r of live){if(r.id===m.id){r.media=m.media;r.mediaKind=m.mediaKind;r.mediaPending=false;}}if(!demo)preview.patchMedia(m.id,m.media,m.mediaKind);break;
   case 'reset':live=m.value;show();break;
   case 'clear':live=[];show();break;
   case 'status':state(m.value);break;
  }
 };
 eventSource.onerror=()=>{connected=false;$('status').className='status error';$('status').textContent='Uygulama kapalı';live=[];show();};
-window.addEventListener('pagehide',()=>{if(dirty&&connected)navigator.sendBeacon('/save',new Blob([JSON.stringify(config)],{type:'application/json'}));});
+window.addEventListener('pagehide',()=>{if(dirty&&connected)navigator.sendBeacon('/save',new Blob([JSON.stringify(savePayload())],{type:'application/json'}));});
 paint();

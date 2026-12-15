@@ -1,4 +1,4 @@
-ORTAK CHAT 2.2.2  |  Windows x64
+ORTAK CHAT 2.2.3  |  Windows x64
 Lumni ve TikTok sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
 
 İLK AÇILIŞ
@@ -44,12 +44,18 @@ Stüdyo              http://localhost:4850/
 
 BOYUT VE EKRAN YAKALAMA
 
-Ana penceredeki Boyut ile masaüstü penceresinin genişliğini ve yüksekliğini
-ayarla. Sağ alt köşesinden de sürükleyebilirsin. OBS sohbet alanı için
-OBS ve tema bölümündeki Genişlik ve Yükseklik kutularını kullan. Aynı
-değerleri OBS Tarayıcı özelliğine de gir. Uygulama OBS sahnesini değiştirmez.
-Bir kaynağa özel ölçü örneği
-http://localhost:4850/obs?width=380&height=650
+Ana penceredeki Panel düğmesi (veya stüdyodaki Okuma paneli sekmesi) ile
+yayıncının okuduğu pencerenin temasını, yazı tipini, boyutunu, mesaj ve
+pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı,
+saat gösterimini ve platform filtresini OBS yayınından bağımsız ayarlayabilirsin.
+Lumni ve TikTok profil fotoğrafları, Lumni sohbet GIF/fotoğrafları ve TikTok
+emote/sticker görselleri hem OBS'de hem okuma panelinde görüntülenir. Boyut
+düğmesi pencerenin genişliğini ve yüksekliğini ayarlar. Sağ alt köşesinden de
+sürükleyebilirsin. OBS sohbet alanı için OBS ve tema bölümündeki Genişlik ve
+Yükseklik kutularını kullan. Aynı değerleri OBS Tarayıcı özelliğine de gir.
+Uygulama OBS sahnesini değiştirmez.
+Bir kaynağa özel ölçü ve yazı tipi örneği
+http://localhost:4850/obs?width=380&height=650&font=consolas
 
 Windows 10 sürüm 2004 ve üzeri için ekran yakalama koruması otomatik açılır.
 Ana pencere, uygulama içindeki stüdyo, oda ve araç pencereleri korunur.

@@ -27,8 +27,11 @@ namespace OrtakChat {
  }
  internal class StudioWindow : Window {
   readonly WebView2 web=new WebView2();
+  readonly string baseSite;
+  string pendingUrl;
   bool gone;
-  internal StudioWindow(MainWindow owner,string site) {
+  internal StudioWindow(MainWindow owner,string site,string initialUrl=null) {
+   baseSite=site;pendingUrl=initialUrl??site;
    Title="Ortak Chat  ·  Yayın stüdyosu";Width=1210;Height=865;
    MaxWidth=SystemParameters.WorkArea.Width;MaxHeight=SystemParameters.WorkArea.Height;
    WindowStartupLocation=WindowStartupLocation.CenterScreen;
@@ -47,10 +50,15 @@ namespace OrtakChat {
      core.Settings.IsPasswordAutosaveEnabled=false;
      core.Settings.AreDefaultContextMenusEnabled=false;
      core.NewWindowRequested+=(a,b)=>b.Handled=true;
-     core.NavigationStarting+=(a,b)=>{b.Cancel=!b.Uri.StartsWith(site,StringComparison.OrdinalIgnoreCase);};
-     core.Navigate(site);
+     core.NavigationStarting+=(a,b)=>{b.Cancel=!b.Uri.StartsWith(baseSite,StringComparison.OrdinalIgnoreCase);};
+     core.Navigate(pendingUrl);
     }catch{if(!gone){Content=new TextBlock{Text="Stüdyo açılamadı. WebView2 Runtime kurulumunu kontrol et.",Foreground=Brushes.White,Margin=new Thickness(22)};}}
    };
+  }
+  internal void OpenUrl(string url){
+   if(gone||string.IsNullOrEmpty(url)||!url.StartsWith(baseSite,StringComparison.OrdinalIgnoreCase))return;
+   pendingUrl=url;
+   if(web.CoreWebView2!=null)web.CoreWebView2.Navigate(url);
   }
  }
  internal class SmallWindow : Window {

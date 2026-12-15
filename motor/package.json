@@ -2,7 +2,7 @@
   "devDependencies": {
     "playwright-core": "1.66.0"
   },
-  "version": "2.2.2",
+  "version": "2.2.3",
   "name": "ortak-chat",
   "scripts": {
     "test": "node ../tests/browser.cjs"

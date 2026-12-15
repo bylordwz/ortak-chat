@@ -61,7 +61,7 @@ function create(notify,snapshot){
     if(socket.destroyed||socket.writableLength>512*1024||index>=0xffffffff){socket.destroy();return;}
     const iv=Buffer.alloc(12);iv.writeUInt32BE(index++,8);
     const cipher=crypto.createCipheriv('aes-256-gcm',key,iv);
-    const json=JSON.stringify(event,(k,v)=>k==='avatar'&&typeof v==='string'?'':v);
+    const json=JSON.stringify(event,(k,v)=>(k==='avatar'||k==='media')&&typeof v==='string'?'':v);
     const frame=Buffer.concat([cipher.update(json,'utf8'),cipher.final(),cipher.getAuthTag()]);
     const header=Buffer.alloc(4);header.writeUInt32BE(frame.length);
     socket.write(Buffer.concat([header,frame]));

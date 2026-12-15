@@ -65,8 +65,37 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  await page.screenshot({path:__dirname+'/mobile.png',fullPage:true});
  for(const width of [340,390,640,800,960,1180,1360]){
   await page.setViewportSize({width,height:900});
-  assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'screen '+width);
+  assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'screen obs '+width);
  }
+ assert.equal(await page.locator('#copyObs').isVisible(),false);
+ await page.click('#tabPanel');
+ assert.equal(await page.locator('#copyObs').isVisible(),true);
+ for(const width of [340,390,640,800,960,1180,1360]){
+  await page.setViewportSize({width,height:900});
+  assert(await page.evaluate(()=>document.body.scrollWidth<=innerWidth+1),'screen panel '+width);
+ }
+ await page.setViewportSize({width:1360,height:900});
+ await page.click('.theme.neon');
+ await page.selectOption('#font','georgia');
+ await page.click('#bold');
+ await page.click('#timestamps');
+ await page.waitForTimeout(350);
+ // Panel changes MUST NOT affect OBS theme or font
+ assert.equal(await obs.locator('.stream').getAttribute('data-theme'),'gece');
+ assert.equal(await obs.evaluate(()=>getComputedStyle(document.querySelector('#stream')).getPropertyValue('--font').trim()),'');
+ const panelEvents=lines.filter(x=>x.type==='panel');
+ assert(panelEvents.length>0,'native panel event');
+ const lastPanel=panelEvents[panelEvents.length-1].value;
+ assert.equal(lastPanel.theme,'neon');
+ assert.equal(lastPanel.font,'georgia');
+ assert.equal(lastPanel.bold,true);
+ assert.equal(lastPanel.timestamps,true);
+ // OBS font change works independently without changing panel
+ await page.click('#tabObs');
+ await page.selectOption('#font','consolas');
+ await obs.waitForFunction(()=>getComputedStyle(document.querySelector('#stream')).getPropertyValue('--font').includes('Consolas'));
+ await page.selectOption('#font','default');
+ await page.waitForTimeout(320);
  await page.click('#channels');await page.fill('#users','a/b');
  await page.click('#connect button');assert((await page.locator('#warn').innerText()).length);await page.fill('#users','');await page.click('#connect button');
  await page.click('#gifts');await obs.waitForSelector('.gift',{state:'detached'});assert.equal(await obs.locator('.row').count(),2);
@@ -82,12 +111,30 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  for(let i=0;i<40;i++) inject(Array.from({length:50},(_,j)=>message('id'+(i*50+j),'Yayın','Satır '+(i*50+j))));
  await obs.getByText('Satır 1999',{exact:true}).waitFor({timeout:4000});
  assert.equal(await obs.locator('.row').count(),6);assert.equal(await obs.locator('.avatar').count(),6);
+ const initNative=lines.find(x=>x.type==='init');
+ assert(initNative && typeof initNative.mediaToken==='string' && initNative.mediaToken.length>=16,'mediaToken');
+ const tinyGif=Buffer.from('R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7','base64');
+ assert.equal((await fetch(base+'/internal-media',{method:'POST',headers:{'Content-Type':'image/gif','X-Ortak-Token':'bad','X-Media-Key':'bad1'},body:tinyGif})).status,403);
+ inject([{id:'gif-1',user:'Ece',text:'',kind:'chat',level:5,mediaKind:'gif',mediaPending:true}]);
+ await obs.waitForSelector('.media-loading');
+ const upRes=await fetch(base+'/internal-media',{method:'POST',headers:{'Content-Type':'image/gif','X-Ortak-Token':initNative.mediaToken,'X-Media-Key':'lumni-99','X-Message-Id':'gif-1','X-Media-Kind':'gif'},body:tinyGif});
+ assert.equal(upRes.status,200);
+ await obs.waitForSelector('.media-img');
+ await obs.waitForFunction(()=>{const img=document.querySelector('.media-img');return img&&img.complete&&img.naturalWidth===1;});
+ assert.equal(await obs.locator('.media-loading').count(),0);
  const item=await obs.locator('.row').last().boundingBox();assert(item.y+item.height<=720);
  await stop();await sleep(500);await start();
  await page.waitForFunction(()=>document.getElementById('status').classList.contains('ok'),{},{timeout:10000});
  await obs.waitForSelector('.row',{state:'detached'});
  inject([message('again')]);await obs.waitForSelector('.row .avatar',{timeout:5500});
  assert.equal(await obs.locator('.stream').getAttribute('data-theme'),'seker');
+ assert.equal(await page.locator('#copyObs').isVisible(),false);
+ await page.click('#tabPanel');
+ assert.equal(await page.locator('#copyObs').isVisible(),true);
+ assert.equal(await page.locator('#font').inputValue(),'georgia');
+ assert(await page.locator('.theme.neon').evaluate(el=>el.classList.contains('selected')));
+ assert.equal(await page.locator('#bold').isChecked(),true);
+ assert.equal(await page.locator('#timestamps').isChecked(),true);
  const out=await obs.locator('body').innerText();assert(!out.includes('Satır'));
  console.log('OK. 6 themes / blank transparent source / 2000 rows / filtering / expiry / dedup / clear / reconnect / persistence. Errors:',errors);
  assert.equal(errors.length,0);

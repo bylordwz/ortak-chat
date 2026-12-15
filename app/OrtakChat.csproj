@@ -9,7 +9,7 @@
   <DebugSymbols>false</DebugSymbols>
   <Deterministic>true</Deterministic>
   <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-  <Version>2.2.2</Version>
+  <Version>2.2.3</Version>
   <AssemblyName>OrtakChat</AssemblyName>
   <RootNamespace>OrtakChat</RootNamespace>
   <Company>Ortak Chat</Company>
@@ -19,6 +19,7 @@
   <PathMap>$(MSBuildProjectDirectory)=/_/app</PathMap>
  </PropertyGroup>
  <ItemGroup>
+  <Reference Include="System.Net.Http"/>
   <Reference Include="System.Web"/>
   <Reference Include="System.Web.Extensions"/>
   <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.2903.40" GeneratePathProperty="true" />

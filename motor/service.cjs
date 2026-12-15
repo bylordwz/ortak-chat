@@ -2,6 +2,7 @@
 const fs = require('node:fs');
 const path = require('node:path');
 const http = require('node:http');
+const crypto = require('node:crypto');
 const readline = require('node:readline');
 const root = path.join(__dirname,'www');
 const port = 4850;
@@ -9,22 +10,40 @@ const address = '127.0.0.1';
 const hosts = new Set(['localhost:'+port, address+':'+port]);
 const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'OrtakChatStudio');
 const file = path.join(configDir, 'tercihler.json');
-const defaults = {width:460, height:720, theme:'gece', size:19, opacity:88, limit:7, duration:30, avatar:false, badges:true, gifts:true, motion:false, source:'all', tiktok:[]};
+const mediaToken = crypto.randomBytes(16).toString('hex');
+const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, source:'all', tiktok:[]};
+const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
 const themes = ['gece','neon','kagit','terminal','seker','sade'];
-const options = {theme:themes, source:['all','lumni','tiktok']};
+const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
+const options = {theme:themes, font:fonts, source:['all','lumni','tiktok']};
 const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
-function clean(raw) {
-  const out = {...defaults};
+const panelRange = {size:[11,36], opacity:[0,100], bgOpacity:[0,100], limit:[4,50], duration:[0,180]};
+function cleanPanel(raw) {
+  const out = {...panelDefaults};
+  if (!raw || typeof raw!=='object') return out;
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
-  for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
-  for (const k of ['avatar','badges','gifts','motion']) if (typeof raw[k]==='boolean') out[k]=raw[k];
-  if (Array.isArray(raw.tiktok)) out.tiktok=[...new Set(raw.tiktok.map(s=>String(s).toLowerCase().trim().replace(/^@/,'')).filter(s=>/^[a-z0-9_.]{1,24}$/.test(s)))].slice(0,4);
+  for (const [k,[min,max]] of Object.entries(panelRange)) if (Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
+  for (const k of ['avatar','badges','gifts','media','bold','timestamps']) if (typeof raw[k]==='boolean') out[k]=raw[k];
   return out;
 }
-let settings = {...defaults};
+function clean(raw) {
+  const out = {...defaults, panel:{...panelDefaults}};
+  if (!raw || typeof raw!=='object') return out;
+  for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
+  for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
+  for (const k of ['avatar','badges','gifts','media','motion']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  if (Array.isArray(raw.tiktok)) out.tiktok=[...new Set(raw.tiktok.map(s=>String(s).toLowerCase().trim().replace(/^@/,'')).filter(s=>/^[a-z0-9_.]{1,24}$/.test(s)))].slice(0,4);
+  out.panel = cleanPanel(raw.panel);
+  return out;
+}
+let settings = {...defaults, panel:{...panelDefaults}};
 try { settings = clean(JSON.parse(fs.readFileSync(file,'utf8'))); } catch {}
 let history = [], pending = [], batchTimer = null;
 const clients = new Map(), seen = new Set();
+const mediaStore = new Map();
+let mediaBytes = 0;
+const MAX_MEDIA_ITEMS = 32, MAX_MEDIA_BYTES = 24 * 1024 * 1024, MAX_SINGLE_MEDIA = 6 * 1024 * 1024;
+const ALLOWED_MIME = new Set(['image/gif','image/jpeg','image/png','image/webp']);
 let room = 'off';
 let tiktok = {};
 const state = () => ({room, tiktok, outputs:[...clients.values()].filter(mode=>mode==='obs').length});
@@ -44,11 +63,12 @@ function broadcast(event, studioOnly=false) {
 }
 function status() {broadcast({type:'status',value:state()},true);}
 function presentation() {
-  const {tiktok,...style}=settings;
+  const {tiktok,panel,...style}=settings;
   return style;
 }
 function emitConfig() {
   broadcast({type:'style',value:presentation()});
+  broadcast({type:'panel',value:settings.panel},true);
   const data=JSON.stringify({type:'accounts',value:settings.tiktok});
   for(const [res,mode] of clients) if(mode==='studio') send(res,data);
 }
@@ -61,24 +81,77 @@ function flush() {
   broadcast({type:'rows',value:rows});
 }
 const text=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/g,' ').trim().slice(0,n):'';
+function validMediaUrl(u) {
+  if (typeof u !== 'string' || u.length > 1500) return '';
+  if (/^https:\/\//i.test(u)) return u;
+  if (/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u)) return u;
+  return '';
+}
+function putMedia(key, mime, buf) {
+  if (!/^[a-zA-Z0-9_-]{1,64}$/.test(key) || !ALLOWED_MIME.has(mime) || !Buffer.isBuffer(buf) || !buf.length || buf.length > MAX_SINGLE_MEDIA) return '';
+  if (mediaStore.has(key)) {
+    mediaBytes -= mediaStore.get(key).buf.length;
+    mediaStore.delete(key);
+  }
+  while (mediaStore.size >= MAX_MEDIA_ITEMS || mediaBytes + buf.length > MAX_MEDIA_BYTES) {
+    const oldest = mediaStore.keys().next().value;
+    if (!oldest) break;
+    mediaBytes -= mediaStore.get(oldest).buf.length;
+    mediaStore.delete(oldest);
+  }
+  mediaStore.set(key, {mime, buf});
+  mediaBytes += buf.length;
+  return '/media/' + key;
+}
+function attachMedia(msgId, mediaUrl, mediaKind) {
+  const id = text(msgId, 300);
+  const media = validMediaUrl(mediaUrl);
+  const kind = ['gif','image'].includes(mediaKind) ? mediaKind : 'image';
+  if (!id || !media) return;
+  let updatedHistory = false;
+  for (const r of pending) {
+    if (r.id === id) { r.media = media; r.mediaKind = kind; r.mediaPending = false; }
+  }
+  for (const r of history) {
+    if (r.id === id) { r.media = media; r.mediaKind = kind; r.mediaPending = false; updatedHistory = true; }
+  }
+  if (updatedHistory) {
+    broadcast({type:'media', id, media, mediaKind:kind});
+  }
+}
+function failMedia(msgId, mediaKind) {
+  const id = text(msgId, 300);
+  if (!id) return;
+  let updatedHistory = false;
+  for (const r of pending) if (r.id === id) r.mediaPending = false;
+  for (const r of history) if (r.id === id) { r.mediaPending = false; updatedHistory = true; }
+  if (updatedHistory) broadcast({type:'media', id, media:'', mediaKind: ['gif','image'].includes(mediaKind)?mediaKind:'image'});
+}
 function push(data) {
   if(!data || !['tiktok','lumni'].includes(data.platform)) return;
+  if(!['chat','gift','test'].includes(data.kind)) return;
   const message=text(data.text,500);
-  if(!message || !['chat','gift','test'].includes(data.kind)) return;
-  const key=data.platform+':'+data.kind+':'+text(data.id,300);
-  if(data.id && seen.has(key)) return;
-  if(data.id) seen.add(key);
+  const media=validMediaUrl(data.media);
+  const mediaPending=!!data.mediaPending && !media;
+  const mediaKind=['gif','image'].includes(data.mediaKind)?data.mediaKind:'';
+  if(!message && !media && !mediaPending) return;
+  const rawId=text(data.id,300);
+  const key=data.platform+':'+data.kind+':'+rawId;
+  if(rawId && seen.has(key)) return;
+  if(rawId) seen.add(key);
   if(seen.size>1200) seen.delete(seen.values().next().value);
   let avatar='';
-  if(settings.avatar && typeof data.avatar==='string' && data.avatar.length<1500 && /^https:\/\//i.test(data.avatar)) avatar=data.avatar;
-  const row={platform:data.platform,kind:data.kind,user:text(data.user,50)||'İzleyici',text:message,
-    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,avatar,ts:Date.now()};
+  if(typeof data.avatar==='string' && data.avatar.length<1500 && /^https:\/\//i.test(data.avatar)) avatar=data.avatar;
+  const row={id:rawId,platform:data.platform,kind:data.kind,user:text(data.user,50)||'İzleyici',text:message,
+    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,avatar,
+    media,mediaKind,mediaPending,ts:Date.now()};
   pending.push(row);
   if (pending.length>50) pending.shift();
   if (!batchTimer) batchTimer=setTimeout(flush,90);
 }
 function clear() {
   clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];
+  mediaStore.clear();mediaBytes=0;
   broadcast({type:'clear'});
 }
 let connector = null;
@@ -96,7 +169,8 @@ function syncTikTok() {
   status();
 }
 function update(raw) {
-  const next = clean({...settings,...raw});
+  const merged = {...settings, ...(raw&&typeof raw==='object'?raw:{}), panel: raw&&raw.panel&&typeof raw.panel==='object' ? {...settings.panel,...raw.panel} : settings.panel};
+  const next = clean(merged);
   fs.mkdirSync(configDir,{recursive:true});
   fs.writeFileSync(file+'.tmp',JSON.stringify(next),'utf8');
   try { fs.renameSync(file+'.tmp',file); } catch { fs.copyFileSync(file+'.tmp',file); try{fs.unlinkSync(file+'.tmp');}catch{} }
@@ -133,13 +207,46 @@ const server=http.createServer(async(req,res)=>{
     } catch {fail(500);}
     return;
   }
+  if (req.method==='GET' && p.startsWith('/media/')) {
+    const key = p.slice(7);
+    const entry = mediaStore.get(key);
+    if (!entry) return fail(404);
+    res.setHeader('Cache-Control','private, max-age=600');
+    res.writeHead(200,{'Content-Type':entry.mime,'Content-Length':entry.buf.length});
+    res.end(entry.buf);
+    return;
+  }
+  if (req.method==='POST' && p==='/internal-media') {
+    const tok = String(req.headers['x-ortak-token'] || '');
+    const a = Buffer.from(tok, 'utf8'), b = Buffer.from(mediaToken, 'utf8');
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) return fail(403);
+    const key = String(req.headers['x-media-key'] || '');
+    const msgId = String(req.headers['x-message-id'] || '');
+    const mediaKind = String(req.headers['x-media-kind'] || 'image');
+    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    if (!/^[a-zA-Z0-9_-]{1,64}$/.test(key) || !ALLOWED_MIME.has(mime)) return fail(400);
+    try {
+      const chunks = [];
+      let size = 0;
+      for await (const c of req) {
+        if ((size += c.length) > MAX_SINGLE_MEDIA) return fail(413);
+        chunks.push(c);
+      }
+      const saved = putMedia(key, mime, Buffer.concat(chunks));
+      if (!saved) return fail(400);
+      if (msgId) attachMedia(msgId, saved, mediaKind);
+      res.writeHead(200,{'Content-Type':'application/json'});
+      res.end(JSON.stringify({ok:true, url:saved}));
+    } catch { fail(400); }
+    return;
+  }
   if(req.method==='GET' && (p==='/events'||p==='/studio-events')) {
     const mode=p==='/events'?'obs':'studio';
     if(clients.size>=24) return fail(503);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});
     res.write('retry: 1800\n\n');
     clients.set(res,mode);
-    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,...(mode==='studio'?{state:state(),accounts:settings.tiktok}:{})}));
+    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,...(mode==='studio'?{panel:settings.panel,state:state(),accounts:settings.tiktok}:{})}));
     res.on('close',()=>{ clients.delete(res); if(mode==='obs') status(); });
     if(mode==='obs') status();
     return;
@@ -166,7 +273,7 @@ const server=http.createServer(async(req,res)=>{
 });
 server.on('error',err=>{native({type:'error',code:err.code});process.exitCode=1;process.stdin.destroy();});
 server.listen(port,address,()=>{
-  native({type:'init',style:presentation(),state:state()});
+  native({type:'init',style:presentation(),panel:settings.panel,state:state(),mediaToken});
   syncTikTok();
 });
 server.on('clientError',(_,socket)=>socket.destroy());
@@ -185,6 +292,8 @@ input.on('line',line=>{
     if(cmd.type==='room' && ['off','open','room','live'].includes(cmd.value)) {
       if(room!==cmd.value) {room=cmd.value;status();}
     }
+    if(cmd.type==='media' && typeof cmd.id==='string') attachMedia(cmd.id, cmd.media, cmd.mediaKind);
+    if(cmd.type==='media-fail' && typeof cmd.id==='string') failMedia(cmd.id, cmd.mediaKind);
     if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'lumni'});
   }catch{}
 });

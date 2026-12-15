@@ -8,7 +8,7 @@ Lumni ve TikTok yayınlarındaki sohbeti bir Windows penceresinde ve OBS tarayı
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.2.2-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+1. GitHub Releases bölümündeki **OrtakChat-2.2.3-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -24,7 +24,7 @@ Windows 10 veya 11 x64, .NET Framework 4.7.2 veya üstü ve Lumni için Edge Web
 
 ## Pencere ve yayın görünümü
 
-**Boyut** masaüstü penceresini boyutlandırır. **OBS ve tema** içindeki genişlik ve yükseklik alanları sohbetin kaplayacağı alanı belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü vermek için `http://localhost:4850/obs?width=380&height=650` kullanabilirsin.
+**Boyut** masaüstü penceresini boyutlandırır. **Panel** düğmesi veya stüdyodaki **Okuma paneli** sekmesi, yayıncının kendi okuduğu masaüstü penceresinin temasını, yazı tipini (font), boyutunu, kart/pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı, saat gösterimini ve kaynak filtresini OBS’den tamamen bağımsız ayarlamanı sağlar. Lumni ve TikTok profil fotoğrafları, Lumni sohbet GIF/resimleri ve TikTok sticker/emote görselleri hem OBS kaynağında hem masaüstü okuma panelinde desteklenir. **OBS ve tema** içindeki genişlik ve yükseklik alanları OBS sohbet alanını belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü veya yazı tipi vermek için `http://localhost:4850/obs?width=380&height=650&font=consolas` kullanabilirsin.
 
 Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama içindeki stüdyo, telefon ayarları ve Lumni odası için otomatik açılır. OBS tarayıcı kaynağında sohbet görünür. Yakalama yöntemleri değişebilir. Yayından önce kısa bir test kaydı al. Harici tarayıcı sekmeleri ve sistem iletişim kutuları kapsam dışındadır.
 
@@ -32,7 +32,7 @@ Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama 
 
 ## Android 8 ve üzeri
 
-1. **OrtakChat-2.2.2-Android.apk** dosyasını resmî sürüm sayfasından kur.
+1. **OrtakChat-2.2.3-Android.apk** dosyasını resmî sürüm sayfasından kur.
 2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → Kod oluştur** yolunu izle.
 3. Kodu telefona girip **Bağlan** düğmesine bas. Temayı ve kanalı telefonda ayrıca seçebilirsin.
 4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.

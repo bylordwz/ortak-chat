@@ -43,25 +43,30 @@
 <div class="scene-tools"><button id="bg" title="Önizleme zeminini değiştir">Manzara</button><span id="tag">ÖRNEK MESAJLAR</span></div>
 <div class="stream" id="preview"></div><div id="empty" hidden>Yeni mesajlar burada görünecek.</div>
 </div>
-<div class="demofoot"><span>Bu zemin OBS’de görünmez.</span><button class="link" id="test">OBS’ye test gönder ↗</button></div>
+<div class="demofoot"><span id="demoHint">Bu zemin OBS’de görünmez.</span><button class="link" id="test">OBS’ye test gönder ↗</button></div>
 </section>
 <section class="controls">
 <div class="heading"><h1><svg><use href="#tune"/></svg>Görünüm</h1><button id="reset" class="link"><svg><use href="#undo"/></svg>Sıfırla</button></div>
+<div class="target-tabs" role="tablist" aria-label="Ayarlanacak panel"><button type="button" role="tab" id="tabObs" class="active" aria-selected="true">OBS yayını</button><button type="button" role="tab" id="tabPanel" aria-selected="false">Okuma paneli</button></div>
 <div class="grid" id="themes"></div>
 <div class="filters">
-<label for="source">Sohbet kaynağı</label><select id="source"><option value="all">Lumni + TikTok</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option></select>
+<label for="source">Sohbet kaynağı<select id="source"><option value="all">Lumni + TikTok</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option></select></label>
+<label for="font">Yazı tipi<select id="font"><option value="default">Tema varsayılanı</option><option value="segoe">Segoe UI</option><option value="arial">Arial</option><option value="verdana">Verdana</option><option value="trebuchet">Trebuchet MS</option><option value="tahoma">Tahoma</option><option value="georgia">Georgia</option><option value="consolas">Consolas</option></select></label>
 </div>
 <div class="ranges">
 <label>Yazı boyutu<output for="size"></output><input id="size" type="range" min="13" max="34"></label>
 <label>Mesaj opaklığı<output for="opacity"></output><input id="opacity" type="range" min="0" max="100"></label>
 <label>Mesaj sınırı<output for="limit"></output><input id="limit" type="range" min="1" max="16"></label>
 <label>Görünme süresi<output for="duration"></output><input id="duration" type="range" min="0" max="180" step="5"></label>
+<label id="bgOpacityWrap" hidden>Pencere arka planı<output for="bgOpacity"></output><input id="bgOpacity" type="range" min="0" max="100"></label>
 </div>
 <div class="toggles">
-<label>Profil fotoğrafları<input id="avatar" type="checkbox"></label><label>Rozetler<input id="badges" type="checkbox"></label>
-<label>Hediyeler<input id="gifts" type="checkbox"></label><label>Giriş animasyonu<input id="motion" type="checkbox"></label>
+<label>Profil fotoğrafları<input id="avatar" type="checkbox"></label><label>GIF ve resimler<input id="media" type="checkbox"></label>
+<label>Rozetler<input id="badges" type="checkbox"></label><label>Hediyeler<input id="gifts" type="checkbox"></label>
+<label id="motionWrap">Giriş animasyonu<input id="motion" type="checkbox"></label>
+<label id="boldWrap" hidden>Kalın yazı<input id="bold" type="checkbox"></label><label id="timestampsWrap" hidden>Saat göster<input id="timestamps" type="checkbox"></label>
 </div>
-<div class="foot"><span id="save" role="status">Ayarlar yükleniyor</span><button class="link" id="clear">Sohbeti temizle</button></div>
+<div class="foot"><span id="save" role="status">Ayarlar yükleniyor</span><div class="foot-actions"><button type="button" class="link" id="copyObs" hidden>OBS’den kopyala</button><button type="button" class="link" id="clear">Sohbeti temizle</button></div></div>
 </section>
 <section class="url">
 <div class="url-title"><div class="icon"><svg><use href="#monitor"/></svg></div><div><h2>OBS tarayıcı kaynağı</h2><span>OBS’ye aynı ölçüleri gir.</span></div></div>
