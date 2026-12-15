@@ -1,4 +1,4 @@
-# Run in PowerShell 7 on Windows x64.
+﻿# Run in PowerShell 7 on Windows x64.
 #Requires -Version 7.0
 $ErrorActionPreference = 'Stop'
 Set-Location -LiteralPath $PSScriptRoot
@@ -22,7 +22,7 @@ foreach ($file in @('OrtakChat.exe','OrtakChat.exe.config','Microsoft.Web.WebVie
 }
 Copy-Item -LiteralPath '.\KULLANIM.txt','.\LICENSE' -Destination $app
 Copy-Item -LiteralPath '.\motor\www' -Destination $server -Recurse
-Copy-Item -LiteralPath '.\motor\service.cjs','.\motor\mobile.cjs','.\motor\tiktok.cjs','.\motor\package.json','.\motor\package-lock.json' -Destination $server
+Copy-Item -LiteralPath '.\motor\service.cjs','.\motor\mobile.cjs','.\motor\tiktok.cjs','.\motor\youtube.cjs','.\motor\package.json','.\motor\package-lock.json' -Destination $server
 Copy-Item -LiteralPath $node -Destination (Join-Path $server 'node.exe')
 Copy-Item -Path '.\licenses\*.txt' -Destination $licenses
 Copy-Item -LiteralPath (Join-Path $webview 'LICENSE.txt') -Destination (Join-Path $licenses 'WebView2.txt')

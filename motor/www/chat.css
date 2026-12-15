@@ -4,6 +4,8 @@ body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw
 .stream {--size:19px;--alpha:.88;display:flex;flex-direction:column;justify-content:flex-end;align-items:stretch;overflow:hidden;gap:.38em;padding:.66em;font:var(--size)/1.34 var(--font,'Segoe UI',Arial,sans-serif);isolation:isolate;pointer-events:none}
 .row {--accent:#c0a1ff;--surface:17,21,33;position:relative;flex:none;display:flex;align-items:flex-start;gap:.56em;max-width:100%;padding:.58em .72em;background:rgba(var(--surface),var(--alpha));color:white;border:1px solid rgba(225,232,255,.15);border-radius:.8em;box-shadow:0 .13em .4em #05071620}
 .row.tt {--accent:#66efd6}
+.row.kk {--accent:#53fc18}
+.row.yt {--accent:#ff6b6b}
 .row.gift {--accent:#ffcd67}
 .row .avatar {display:flex;align-items:center;justify-content:center;flex:none;width:2.1em;height:2.1em;border-radius:50%;overflow:hidden;background:#292943;color:var(--accent);font-weight:700;border:1px solid var(--accent);margin-top:.15em}
 .row .avatar img {width:100%;height:100%;object-fit:cover}
@@ -22,22 +24,32 @@ body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw
 @keyframes newrow {from {opacity:0;transform:translateY(.45em)}to {opacity:1;transform:none}}
 .stream[data-theme=neon] .row {--surface:12,7,30;--accent:#fc88df;border:1px solid var(--accent);border-left-width:.22em;box-shadow:0 0 .44em #ed51ed36,inset 0 0 .85em #de65ff10;border-radius:.15em .7em .15em .7em}
 .stream[data-theme=neon] .tt {--accent:#53f5ff}
+.stream[data-theme=neon] .kk {--accent:#6dff3b}
+.stream[data-theme=neon] .yt {--accent:#ff5c77}
 .stream[data-theme=neon] .name {text-shadow:0 0 .46em currentColor;text-transform:uppercase;letter-spacing:.065em}
 .stream[data-theme=kagit] .row {--surface:255,247,223;--accent:#9f4324;color:#151916;border:.103em solid #221d19;box-shadow:.17em .17em 0 #211e1b;border-radius:.25em;margin:0 .18em .16em 0}
 .stream[data-theme=kagit] .tt {--accent:#06635f}
+.stream[data-theme=kagit] .kk {--accent:#1d6b15}
+.stream[data-theme=kagit] .yt {--accent:#a82020}
 .stream[data-theme=kagit] .comment {font-weight:650;text-shadow:none}
 .stream[data-theme=kagit] .avatar,.stream[data-theme=seker] .avatar {background:#ffffffaa}
 .stream[data-theme=kagit] .name {font-family:var(--font,Georgia,serif);font-size:.97em;font-weight:bold}
 .stream[data-theme=terminal] {gap:.17em}
 .stream[data-theme=terminal] .row {--surface:3,22,18;--accent:#86ff98;border:0;border-left:.18em solid var(--accent);border-radius:0;box-shadow:none;font-family:var(--font,Consolas,monospace);font-size:.92em;padding:.42em .64em;color:#ecfff4}
 .stream[data-theme=terminal] .tt {--accent:#5edbff}
+.stream[data-theme=terminal] .kk {--accent:#a6ff4d}
+.stream[data-theme=terminal] .yt {--accent:#ff7a7a}
 .stream[data-theme=terminal] .name:before {content:'> '}
 .stream[data-theme=terminal] .label,.stream[data-theme=terminal] .avatar {border-radius:0}
 .stream[data-theme=seker] .row {--surface:255,221,237;--accent:#9c245c;color:#421d39;border-radius:1.2em 1.2em 1.2em .2em;border:2px solid #fff8;align-self:flex-start;width:fit-content;min-width:min(59%,100%);max-width:96%;padding:.58em .9em}
 .stream[data-theme=seker] .tt {--surface:221,234,255;--accent:#324796;align-self:flex-end;border-radius:1.2em 1.2em .2em 1.2em;color:#19264c}
+.stream[data-theme=seker] .kk {--surface:222,252,226;--accent:#1f6e24;align-self:flex-start;border-radius:1.2em 1.2em 1.2em .2em;color:#143819}
+.stream[data-theme=seker] .yt {--surface:255,227,227;--accent:#a62639;align-self:flex-end;border-radius:1.2em 1.2em .2em 1.2em;color:#4a1720}
 .stream[data-theme=seker] .comment {text-shadow:none;font-weight:650}
 .stream[data-theme=sade] .row {--accent:#e0caff;background:none;border:0;box-shadow:none;padding:.1em .12em;gap:.37em;text-shadow:-1px -1px 2px #000,1px 1px 2px #000,0 2px 5px #000}
 .stream[data-theme=sade] .tt {--accent:#8affe6}
+.stream[data-theme=sade] .kk {--accent:#74ff42}
+.stream[data-theme=sade] .yt {--accent:#ff8080}
 .stream[data-theme=sade] .by {display:inline;margin-right:.35em}
 .stream[data-theme=sade] .mark {vertical-align:middle;margin-right:.22em}
 .stream[data-theme=sade] .name {font-size:1em;white-space:normal;overflow-wrap:anywhere}

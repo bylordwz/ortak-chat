@@ -12,8 +12,11 @@
  };
  const icons={
   lumni:'M12 0 15 9 24 12 15 15 12 24 9 15 0 12 9 9Z',
-  tiktok:'M14 2h4a6 6 0 0 0 5 5v4a10 10 0 0 1-5-2v7a7 7 0 1 1-8-7v4a3 3 0 1 0 4 3Z'
+  tiktok:'M14 2h4a6 6 0 0 0 5 5v4a10 10 0 0 1-5-2v7a7 7 0 1 1-8-7v4a3 3 0 1 0 4 3Z',
+  kick:'M3 2h6v7h3V6h3V2h6v6h-3v3h-3v2h3v3h3v6h-6v-4h-3v-3H9v7H3Z',
+  youtube:'M23 7a3 3 0 0 0-2.1-2.1C19 4.4 12 4.4 12 4.4s-7 0-8.9.5A3 3 0 0 0 1 7a31 31 0 0 0-.5 5 31 31 0 0 0 .5 5 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5A3 3 0 0 0 23 17a31 31 0 0 0 .5-5 31 31 0 0 0-.5-5ZM9.7 15.4V8.6l6 3.4Z'
  };
+ const clsMap={lumni:'lm',tiktok:'tt',kick:'kk',youtube:'yt'};
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n};
  const safeMedia=u=>typeof u==='string'&&u.length<1500&&(/^https:\/\//i.test(u)||/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u))?u:'';
  function mediaNode(m,onLoad){
@@ -36,7 +39,7 @@
   return null;
  }
  function row(m,c,fresh,onMediaLoad) {
-  const a=el('article','row '+(m.platform==='tiktok'?'tt':'lm')+(m.kind==='gift'?' gift':'')+(fresh&&c.motion?' fresh':''));
+  const a=el('article','row '+(clsMap[m.platform]||'lm')+(m.kind==='gift'?' gift':'')+(fresh&&c.motion?' fresh':''));
   if(c.avatar) {
     const ch=(Array.from(m.user||'?')[0]||'?').toLocaleUpperCase('tr');
     const portrait=el('span','avatar',ch);
@@ -51,7 +54,7 @@
   const logo=document.createElementNS('http://www.w3.org/2000/svg','svg');
   logo.setAttribute('class','mark'); logo.setAttribute('viewBox','0 0 24 24');
   const mark=document.createElementNS(logo.namespaceURI,'path');
-  mark.setAttribute('fill','currentColor');mark.setAttribute('d',icons[m.platform]);logo.append(mark);
+  mark.setAttribute('fill','currentColor');mark.setAttribute('fill-rule','evenodd');mark.setAttribute('d',icons[m.platform]||icons.lumni);logo.append(mark);
   by.append(logo,el('bdi','name',m.user));
   if(c.badges && m.level>0)by.append(el('span','label','★ '+m.level));
   if(c.badges && m.mod)by.append(el('span','label','MOD'));
@@ -135,6 +138,22 @@
         }
       }
       fit();
+    },
+    patchAvatar(id,avatar){
+      if(!id||!avatar||!/^https:\/\//i.test(avatar))return;
+      for(const m of rows){
+        if(m.id!==id)continue;
+        m.avatar=avatar;
+        const elNode=nodes.get(m);
+        if(elNode&&cfg&&cfg.avatar){
+          const portrait=elNode.querySelector('.avatar');
+          if(portrait&&!portrait.querySelector('img')){
+            const img=el('img','');img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';
+            img.onload=()=>{if(img.naturalWidth>0&&img.naturalHeight>0)portrait.replaceChildren(img);};
+            img.src=avatar;
+          }
+        }
+      }
     }
   };
  }
@@ -143,7 +162,7 @@
  const stream=makeStream(document.getElementById('stream'));
  const query=new URLSearchParams(location.search);
  function style(c){
-   if(['lumni','tiktok','all'].includes(query.get('source')))c.source=query.get('source');
+   if(['lumni','tiktok','kick','youtube','all'].includes(query.get('source')))c.source=query.get('source');
    if(['gece','neon','kagit','terminal','seker','sade'].includes(query.get('theme')))c.theme=query.get('theme');
    if(Object.hasOwn(fontStacks,query.get('font')))c.font=query.get('font');
    const box=document.getElementById('stream');
@@ -163,6 +182,7 @@
     case 'style':style(msg.value);break;
     case 'rows':stream.add(msg.value);break;
     case 'media':stream.patchMedia(msg.id,msg.media,msg.mediaKind);break;
+    case 'avatar':stream.patchAvatar(msg.id,msg.avatar);break;
     case 'reset':stream.replace(msg.value);break;
     case 'clear':stream.replace([]);break;
    }

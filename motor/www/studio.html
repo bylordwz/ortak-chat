@@ -50,7 +50,7 @@
 <div class="target-tabs" role="tablist" aria-label="Ayarlanacak panel"><button type="button" role="tab" id="tabObs" class="active" aria-selected="true">OBS yayını</button><button type="button" role="tab" id="tabPanel" aria-selected="false">Okuma paneli</button></div>
 <div class="grid" id="themes"></div>
 <div class="filters">
-<label for="source">Sohbet kaynağı<select id="source"><option value="all">Lumni + TikTok</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option></select></label>
+<label for="source">Sohbet kaynağı<select id="source"><option value="all">Tüm platformlar</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option><option value="kick">Yalnızca Kick</option><option value="youtube">Yalnızca YouTube</option></select></label>
 <label for="font">Yazı tipi<select id="font"><option value="default">Tema varsayılanı</option><option value="segoe">Segoe UI</option><option value="arial">Arial</option><option value="verdana">Verdana</option><option value="trebuchet">Trebuchet MS</option><option value="tahoma">Tahoma</option><option value="georgia">Georgia</option><option value="consolas">Consolas</option></select></label>
 </div>
 <div class="ranges">
@@ -82,10 +82,20 @@
 <div class="heading"><h1>Kanallar</h1><button class="link" id="close" aria-label="Kapat">✕</button></div>
 <h3>Lumni <span id="lmState"></span></h3>
 <p>Masaüstü uygulamasında <b>Lumni</b> düğmesine basıp kendi yayın odanı aç. Oda penceresini kapattığında bağlantı arka planda sürer.</p>
+<form id="connect">
 <h3>TikTok</h3>
-<form id="connect"><label for="users">Kullanıcı adı</label><input id="users" placeholder="@kanal" autocomplete="off" spellcheck="false" maxlength="108">
-<p>En fazla 4 hesabı virgülle ayır. Bağlantıyı kapatmak için alanı boş bırakıp kaydet.</p>
-<div id="ttState"></div><div id="warn" role="alert"></div><button class="primary">Kanalları kaydet</button></form>
+<label for="users">Kullanıcı adı</label><input id="users" placeholder="@kanal" autocomplete="off" spellcheck="false" maxlength="108">
+<p>En fazla 4 hesabı virgülle ayır. Bağlantıyı kapatmak için boş bırakıp kaydet.</p>
+<div id="ttState" class="ch-state"></div>
+<h3>Kick</h3>
+<label for="kickUsers">Kanal adı</label><input id="kickUsers" placeholder="kanal veya kick.com/kanal" autocomplete="off" spellcheck="false" maxlength="140">
+<p>En fazla 2 kanalı virgülle ayır. Açık Kick sohbeti anlık olarak bağlanır.</p>
+<div id="kkState" class="ch-state"></div>
+<h3>YouTube</h3>
+<label for="ytUsers">Kanal veya canlı yayın adresi</label><input id="ytUsers" placeholder="@kanal veya youtube.com/watch?v=..." autocomplete="off" spellcheck="false" maxlength="220">
+<p>En fazla 2 kanal (@kullanıcı, kanal ID veya canlı yayın linki) gir.</p>
+<div id="ytState" class="ch-state"></div>
+<div id="warn" role="alert"></div><button class="primary">Kanalları kaydet</button></form>
 </dialog>
 <div id="notice" role="status" hidden></div>
 </body></html>

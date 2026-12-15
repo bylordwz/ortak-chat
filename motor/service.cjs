@@ -4,6 +4,7 @@ const path = require('node:path');
 const http = require('node:http');
 const crypto = require('node:crypto');
 const readline = require('node:readline');
+const { normalizeTarget: normalizeYouTube } = require('./youtube.cjs');
 const root = path.join(__dirname,'www');
 const port = 4850;
 const address = '127.0.0.1';
@@ -11,13 +12,23 @@ const hosts = new Set(['localhost:'+port, address+':'+port]);
 const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'OrtakChatStudio');
 const file = path.join(configDir, 'tercihler.json');
 const mediaToken = crypto.randomBytes(16).toString('hex');
-const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, source:'all', tiktok:[]};
+const platforms = ['lumni','tiktok','kick','youtube'];
+const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, source:'all', tiktok:[], kick:[], youtube:[]};
 const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
 const themes = ['gece','neon','kagit','terminal','seker','sade'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
-const options = {theme:themes, font:fonts, source:['all','lumni','tiktok']};
+const options = {theme:themes, font:fonts, source:['all',...platforms]};
 const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
 const panelRange = {size:[11,36], opacity:[0,100], bgOpacity:[0,100], limit:[4,50], duration:[0,180]};
+function cleanKickSlug(raw) {
+  let s = String(raw || '').trim();
+  if (!s) return '';
+  if (/^(?:https?:\/\/)?(?:www\.)?kick\.com\//i.test(s)) {
+    s = s.replace(/^(?:https?:\/\/)?(?:www\.)?kick\.com\//i, '').split(/[/?#]/)[0];
+  }
+  s = s.replace(/^@/, '').toLowerCase();
+  return /^[a-z0-9_-]{1,32}$/.test(s) ? s : '';
+}
 function cleanPanel(raw) {
   const out = {...panelDefaults};
   if (!raw || typeof raw!=='object') return out;
@@ -33,6 +44,8 @@ function clean(raw) {
   for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
   for (const k of ['avatar','badges','gifts','media','motion']) if (typeof raw[k]==='boolean') out[k]=raw[k];
   if (Array.isArray(raw.tiktok)) out.tiktok=[...new Set(raw.tiktok.map(s=>String(s).toLowerCase().trim().replace(/^@/,'')).filter(s=>/^[a-z0-9_.]{1,24}$/.test(s)))].slice(0,4);
+  if (Array.isArray(raw.kick)) out.kick=[...new Set(raw.kick.map(cleanKickSlug).filter(Boolean))].slice(0,2);
+  if (Array.isArray(raw.youtube)) out.youtube=[...new Set(raw.youtube.map(normalizeYouTube).filter(Boolean))].slice(0,2);
   out.panel = cleanPanel(raw.panel);
   return out;
 }
@@ -45,8 +58,9 @@ let mediaBytes = 0;
 const MAX_MEDIA_ITEMS = 32, MAX_MEDIA_BYTES = 24 * 1024 * 1024, MAX_SINGLE_MEDIA = 6 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/gif','image/jpeg','image/png','image/webp']);
 let room = 'off';
-let tiktok = {};
-const state = () => ({room, tiktok, outputs:[...clients.values()].filter(mode=>mode==='obs').length});
+let tiktok = {}, kick = {}, youtube = {};
+const state = () => ({room, tiktok, kick, youtube, outputs:[...clients.values()].filter(mode=>mode==='obs').length});
+const accountsPayload = () => ({tiktok:settings.tiktok, kick:settings.kick, youtube:settings.youtube});
 function native(event) {
   process.stdout.write(JSON.stringify(event)+'\n');
 }
@@ -63,13 +77,13 @@ function broadcast(event, studioOnly=false) {
 }
 function status() {broadcast({type:'status',value:state()},true);}
 function presentation() {
-  const {tiktok,panel,...style}=settings;
+  const {tiktok,kick,youtube,panel,...style}=settings;
   return style;
 }
 function emitConfig() {
   broadcast({type:'style',value:presentation()});
   broadcast({type:'panel',value:settings.panel},true);
-  const data=JSON.stringify({type:'accounts',value:settings.tiktok});
+  const data=JSON.stringify({type:'accounts',value:accountsPayload()});
   for(const [res,mode] of clients) if(mode==='studio') send(res,data);
 }
 function flush() {
@@ -115,9 +129,24 @@ function attachMedia(msgId, mediaUrl, mediaKind) {
   for (const r of history) {
     if (r.id === id) { r.media = media; r.mediaKind = kind; r.mediaPending = false; updatedHistory = true; }
   }
-  if (updatedHistory) {
-    broadcast({type:'media', id, media, mediaKind:kind});
+  if (updatedHistory) broadcast({type:'media', id, media, mediaKind:kind});
+}
+function attachAvatar(msgId, avatarUrl, userMatch) {
+  const avatar = typeof avatarUrl === 'string' && avatarUrl.length < 1500 && /^https:\/\//i.test(avatarUrl) ? avatarUrl : '';
+  if (!avatar) return;
+  const id = text(msgId, 300);
+  const user = text(userMatch, 50);
+  const patchedIds = [];
+  for (const r of pending) {
+    if ((id && r.id === id) || (user && r.platform === 'kick' && r.user === user && !r.avatar)) r.avatar = avatar;
   }
+  for (const r of history) {
+    if ((id && r.id === id) || (user && r.platform === 'kick' && r.user === user && !r.avatar)) {
+      r.avatar = avatar;
+      if (r.id) patchedIds.push(r.id);
+    }
+  }
+  for (const pid of patchedIds) broadcast({type:'avatar', id:pid, avatar});
 }
 function failMedia(msgId, mediaKind) {
   const id = text(msgId, 300);
@@ -128,7 +157,7 @@ function failMedia(msgId, mediaKind) {
   if (updatedHistory) broadcast({type:'media', id, media:'', mediaKind: ['gif','image'].includes(mediaKind)?mediaKind:'image'});
 }
 function push(data) {
-  if(!data || !['tiktok','lumni'].includes(data.platform)) return;
+  if(!data || !platforms.includes(data.platform)) return;
   if(!['chat','gift','test'].includes(data.kind)) return;
   const message=text(data.text,500);
   const media=validMediaUrl(data.media);
@@ -154,18 +183,37 @@ function clear() {
   mediaStore.clear();mediaBytes=0;
   broadcast({type:'clear'});
 }
-let connector = null;
+let ttConnector = null, ytConnector = null;
 function syncTikTok() {
-  if (!connector && settings.tiktok.length) {
+  if (!ttConnector && settings.tiktok.length) {
     try {
-      connector=require('./tiktok.cjs').init(push,(account,mode)=>{
+      ttConnector=require('./tiktok.cjs').init(push,(account,mode)=>{
         if(!settings.tiktok.includes(account))return;
         if(tiktok[account]!==mode) {tiktok[account]=mode;status();}
       });
     } catch {for(const a of settings.tiktok) tiktok[a]='error';}
   }
   for(const a of Object.keys(tiktok)) if(!settings.tiktok.includes(a)) delete tiktok[a];
-  connector?.sync(settings.tiktok);
+  ttConnector?.sync(settings.tiktok);
+  status();
+}
+function syncYouTube() {
+  if (!ytConnector && settings.youtube.length) {
+    try {
+      ytConnector=require('./youtube.cjs').init(push,(account,mode)=>{
+        if(!settings.youtube.includes(account))return;
+        if(youtube[account]!==mode) {youtube[account]=mode;status();}
+      });
+    } catch {for(const a of settings.youtube) youtube[a]='error';}
+  }
+  for(const a of Object.keys(youtube)) if(!settings.youtube.includes(a)) delete youtube[a];
+  ytConnector?.sync(settings.youtube);
+  status();
+}
+function syncKick() {
+  for(const a of Object.keys(kick)) if(!settings.kick.includes(a)) delete kick[a];
+  for(const a of settings.kick) if(!kick[a]) kick[a]='waiting';
+  native({type:'kick-sync',accounts:settings.kick});
   status();
 }
 function update(raw) {
@@ -174,13 +222,21 @@ function update(raw) {
   fs.mkdirSync(configDir,{recursive:true});
   fs.writeFileSync(file+'.tmp',JSON.stringify(next),'utf8');
   try { fs.renameSync(file+'.tmp',file); } catch { fs.copyFileSync(file+'.tmp',file); try{fs.unlinkSync(file+'.tmp');}catch{} }
-  const changed = next.tiktok.join(',')!==settings.tiktok.join(',');
+  const ttChanged = next.tiktok.join(',')!==settings.tiktok.join(',');
+  const kkChanged = next.kick.join(',')!==settings.kick.join(',');
+  const ytChanged = next.youtube.join(',')!==settings.youtube.join(',');
   settings=next;
-  if (changed) {
-    history=history.filter(m=>m.platform!=='tiktok');
-    pending=pending.filter(m=>m.platform!=='tiktok');
+  if (ttChanged || kkChanged || ytChanged) {
+    const drop = new Set();
+    if (ttChanged) drop.add('tiktok');
+    if (kkChanged) drop.add('kick');
+    if (ytChanged) drop.add('youtube');
+    history=history.filter(m=>!drop.has(m.platform));
+    pending=pending.filter(m=>!drop.has(m.platform));
     broadcast({type:'reset',value:history});
-    syncTikTok();
+    if (ttChanged) syncTikTok();
+    if (kkChanged) syncKick();
+    if (ytChanged) syncYouTube();
   }
   emitConfig();
 }
@@ -246,7 +302,7 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});
     res.write('retry: 1800\n\n');
     clients.set(res,mode);
-    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,...(mode==='studio'?{panel:settings.panel,state:state(),accounts:settings.tiktok}:{})}));
+    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload()}:{})}));
     res.on('close',()=>{ clients.delete(res); if(mode==='obs') status(); });
     if(mode==='obs') status();
     return;
@@ -264,7 +320,10 @@ const server=http.createServer(async(req,res)=>{
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
       if (p==='/save') update(body);
       if (p==='/clear') clear();
-      if (p==='/test') push({platform:settings.source==='tiktok'?'tiktok':'lumni',kind:'test',user:'Yayın testi',text:'Sohbet ekranda görünüyor ✨'});
+      if (p==='/test') {
+        const plat = platforms.includes(settings.source) ? settings.source : 'lumni';
+        push({platform:plat,kind:'test',user:'Yayın testi',text:'Sohbet ekranda görünüyor ✨'});
+      }
       res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
     } catch {fail(400);}
     return;
@@ -273,8 +332,10 @@ const server=http.createServer(async(req,res)=>{
 });
 server.on('error',err=>{native({type:'error',code:err.code});process.exitCode=1;process.stdin.destroy();});
 server.listen(port,address,()=>{
-  native({type:'init',style:presentation(),panel:settings.panel,state:state(),mediaToken});
+  native({type:'init',style:presentation(),panel:settings.panel,state:state(),mediaToken,kick:settings.kick});
   syncTikTok();
+  syncYouTube();
+  if (settings.kick.length) syncKick();
 });
 server.on('clientError',(_,socket)=>socket.destroy());
 const input=readline.createInterface({input:process.stdin,crlfDelay:Infinity});
@@ -292,9 +353,15 @@ input.on('line',line=>{
     if(cmd.type==='room' && ['off','open','room','live'].includes(cmd.value)) {
       if(room!==cmd.value) {room=cmd.value;status();}
     }
+    if(cmd.type==='kick-status' && typeof cmd.account==='string' && ['waiting','live','offline','error'].includes(cmd.value)) {
+      if(settings.kick.includes(cmd.account) && kick[cmd.account]!==cmd.value) {kick[cmd.account]=cmd.value;status();}
+    }
     if(cmd.type==='media' && typeof cmd.id==='string') attachMedia(cmd.id, cmd.media, cmd.mediaKind);
     if(cmd.type==='media-fail' && typeof cmd.id==='string') failMedia(cmd.id, cmd.mediaKind);
+    if(cmd.type==='avatar' && typeof cmd.avatar==='string') attachAvatar(cmd.id, cmd.avatar, cmd.user);
     if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'lumni'});
+    if (cmd.type==='kick' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'kick'});
+    if (cmd.type==='youtube' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'youtube'});
   }catch{}
 });
 input.on('close',()=>process.exit(0));

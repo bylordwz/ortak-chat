@@ -21,7 +21,7 @@
      <Grid Margin="0,10,2,0">
       <Grid.ColumnDefinitions><ColumnDefinition Width="0.85*"/><ColumnDefinition Width="1.2*"/><ColumnDefinition Width="1.2*"/></Grid.ColumnDefinitions>
       <Button Content="✦  Lumni" x:Name="RoomBtn" Background="#413454" Foreground="#EBD3FF" Click="OpenRoom" ToolTip="Kendi Lumni odanı aç"/>
-      <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="OBS görünümünü ayarla ve TikTok hesabı ekle"/>
+      <Button Grid.Column="1" Content="OBS ve tema" Click="Studio" x:Name="StyleBtn" ToolTip="OBS görünümünü ayarla ve TikTok, Kick, YouTube kanalı ekle"/>
       <Button Grid.Column="2" Margin="0" Content="URL’yi kopyala" Click="CopyUrl" Background="#86F5CD" Foreground="#0B2B23" ToolTip="OBS tarayıcı kaynağı adresini kopyala"/>
      </Grid>
      <DockPanel Margin="1,8,0,0" LastChildFill="True">
@@ -37,7 +37,7 @@
     <Border x:Name="Welcome" Background="#EE141920" CornerRadius="10" Padding="19,17" VerticalAlignment="Center" Margin="7,0">
      <StackPanel>
       <TextBlock FontSize="16" FontWeight="SemiBold" Text="Sohbeti yayına ekle" Margin="0,0,0,9"/>
-      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19"><Run FontWeight="Bold" Foreground="#86F5CD">1.&#160;&#160;</Run>Lumni’den yayın odanı aç. TikTok için OBS ve tema → Kanallar yolunu izle.</TextBlock>
+      <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19"><Run FontWeight="Bold" Foreground="#86F5CD">1.&#160;&#160;</Run>Lumni’den yayın odanı aç. TikTok, Kick ve YouTube için OBS ve tema → Kanallar yolunu izle.</TextBlock>
       <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"><Run FontWeight="Bold" Foreground="#86F5CD">2.&#160;&#160;</Run>URL’yi kopyalayıp OBS’de Tarayıcı kaynağına yapıştır. Ölçüleri stüdyoda ayarla.</TextBlock>
      </StackPanel>
     </Border>

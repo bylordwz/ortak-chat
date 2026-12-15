@@ -1,6 +1,6 @@
 # Ortak Chat
 
-Lumni ve TikTok yayınlarındaki sohbeti bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için altı tema sunar.
+Lumni, TikTok, Kick ve YouTube yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için altı tema sunar.
 
 ![Ortak Chat yayın stüdyosu ve tema seçenekleri](docs/onizleme.png)
 
@@ -8,8 +8,8 @@ Lumni ve TikTok yayınlarındaki sohbeti bir Windows penceresinde ve OBS tarayı
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.2.3-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
-2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok için **OBS ve tema → Kanallar** bölümünü kullan.
+1. GitHub Releases bölümündeki **OrtakChat-2.3.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick ve YouTube için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
 Uygulama açıkken [yayın stüdyosundan](http://localhost:4850/) ayarları değiştirebilirsin. Örnek sekmesi yalnızca stüdyoda görünür. **OBS’ye test gönder** düğmesi yerel kaynağa sekiz saniyelik bir mesaj ekler.
@@ -19,12 +19,14 @@ Uygulama açıkken [yayın stüdyosundan](http://localhost:4850/) ayarları değ
 | Ortak sohbet | `http://localhost:4850/obs` |
 | Lumni | `http://localhost:4850/obs?source=lumni` |
 | TikTok | `http://localhost:4850/obs?source=tiktok` |
+| Kick | `http://localhost:4850/obs?source=kick` |
+| YouTube | `http://localhost:4850/obs?source=youtube` |
 
-Windows 10 veya 11 x64, .NET Framework 4.7.2 veya üstü ve Lumni için Edge WebView2 Runtime gerekir. Node.js hazır pakete dahildir. Canlı mesaj alımı platformların erişilebilirliğine ve yayın odasına bağlıdır. Ayrıntılar [kullanım kılavuzunda](KULLANIM.txt).
+Windows 10 veya 11 x64, .NET Framework 4.7.2 veya üstü ve Lumni/Kick için Edge WebView2 Runtime gerekir. Node.js hazır pakete dahildir. Canlı mesaj alımı platformların erişilebilirliğine ve yayın odasına bağlıdır. Ayrıntılar [kullanım kılavuzunda](KULLANIM.txt).
 
 ## Pencere ve yayın görünümü
 
-**Boyut** masaüstü penceresini boyutlandırır. **Panel** düğmesi veya stüdyodaki **Okuma paneli** sekmesi, yayıncının kendi okuduğu masaüstü penceresinin temasını, yazı tipini (font), boyutunu, kart/pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı, saat gösterimini ve kaynak filtresini OBS’den tamamen bağımsız ayarlamanı sağlar. Lumni ve TikTok profil fotoğrafları, Lumni sohbet GIF/resimleri ve TikTok sticker/emote görselleri hem OBS kaynağında hem masaüstü okuma panelinde desteklenir. **OBS ve tema** içindeki genişlik ve yükseklik alanları OBS sohbet alanını belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü veya yazı tipi vermek için `http://localhost:4850/obs?width=380&height=650&font=consolas` kullanabilirsin.
+**Boyut** masaüstü penceresini boyutlandırır. **Panel** düğmesi veya stüdyodaki **Okuma paneli** sekmesi, yayıncının kendi okuduğu masaüstü penceresinin temasını, yazı tipini (font), boyutunu, kart/pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı, saat gösterimini ve kaynak filtresini OBS’den tamamen bağımsız ayarlamanı sağlar. Lumni, TikTok, Kick ve YouTube profil fotoğrafları, Lumni sohbet GIF/resimleri, TikTok sticker/emote görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker görselleri hem OBS kaynağında hem masaüstü okuma panelinde desteklenir. **OBS ve tema** içindeki genişlik ve yükseklik alanları OBS sohbet alanını belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü veya yazı tipi vermek için `http://localhost:4850/obs?width=380&height=650&font=consolas` kullanabilirsin.
 
 Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama içindeki stüdyo, telefon ayarları ve Lumni odası için otomatik açılır. OBS tarayıcı kaynağında sohbet görünür. Yakalama yöntemleri değişebilir. Yayından önce kısa bir test kaydı al. Harici tarayıcı sekmeleri ve sistem iletişim kutuları kapsam dışındadır.
 
@@ -32,12 +34,12 @@ Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama 
 
 ## Android 8 ve üzeri
 
-1. **OrtakChat-2.2.3-Android.apk** dosyasını resmî sürüm sayfasından kur.
+1. **OrtakChat-2.3.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
 2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → Kod oluştur** yolunu izle.
 3. Kodu telefona girip **Bağlan** düğmesine bas. Temayı ve kanalı telefonda ayrıca seçebilirsin.
 4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.
 
-Android uygulaması yalnızca bilgisayardan gelen birleşik sohbeti gösterir. Lumni ve TikTok bağlantılarını bilgisayardaki uygulamadan yönet. Telefonda yaptığın tema, filtre ve ekran temizleme işlemleri OBS yayınını değiştirmez.
+Android uygulaması yalnızca bilgisayardan gelen birleşik sohbeti gösterir. Lumni, TikTok, Kick ve YouTube bağlantılarını bilgisayardaki uygulamadan yönet. Telefonda yaptığın tema, filtre ve ekran temizleme işlemleri OBS yayınını değiştirmez.
 
 ## Bağlantı ve gizlilik
 
@@ -51,7 +53,7 @@ Uygulama açılışta ve kullanım sırasında altı saatte bir GitHub Releases 
 
 Sunucu varsayılan olarak yalnızca bu bilgisayarda dinler. Sohbet geçmişi bellekte tutulur. Uygulama ayarları ve yerel tarayıcı profili Windows kullanıcı klasöründeki `%LOCALAPPDATA%\OrtakChatStudio` altında saklanır. Paylaşım için resmî sürüm bağlantısını kullan.
 
-OBS adresindeki `localhost` yayın bilgisayarını gösterir. Lumni ve TikTok bağlantıları internet kullanır. TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlere istek gönderebilir. Profil görsellerini açtığında görseller internetten yüklenebilir.
+OBS adresindeki `localhost` yayın bilgisayarını gösterir. Lumni, TikTok, Kick ve YouTube bağlantıları internet kullanır. TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlere istek gönderebilir. Profil görsellerini açtığında görseller internetten yüklenebilir.
 
 ## Üçüncü taraf yazılımları
 

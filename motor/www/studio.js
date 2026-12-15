@@ -6,12 +6,12 @@ const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62
 const samples=[
   ['lumni','Eylül','Bugün hangi haritadayız?',12],
   ['tiktok','Can','Son tur bayağı iyiydi 🔥',0],
-  ['lumni','Deniz','Herkese iyi yayınlar!',21,true],
-  ['tiktok','Mavi','Bir el daha oynayalım mı? 👀',8]
+  ['kick','Deniz','Herkese iyi yayınlar!',21,true],
+  ['youtube','Mavi','Bir el daha oynayalım mı? 👀',0]
 ].map(([platform,user,text,level,mod])=>({platform,user,text,level,mod,kind:'chat',demo:true}));
 const ranges=['size','opacity','limit','duration','bgOpacity'];
 const checks=['avatar','media','badges','gifts','motion','bold','timestamps'];
-let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts=[],connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[]},connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
 let activeTarget=new URLSearchParams(location.search).get('tab')==='panel'?'panel':'obs';
 const current=()=>activeTarget==='panel'?panelConfig:config;
 const preview=makeStream($('preview'));
@@ -131,7 +131,48 @@ $('copyObs').onclick=()=>{
  change({theme:config.theme,font:config.font||'default',size:config.size,opacity:config.opacity,avatar:config.avatar,media:config.media,badges:config.badges,gifts:config.gifts,source:config.source},'panel');
  toast('OBS görünümü okuma paneline kopyalandı.');
 };
-$('channels').onclick=()=>{$('users').value=accounts.map(x=>'@'+x).join(', ');$('warn').textContent='';$('dialog').showModal();};
+function normAccounts(v){
+ if(Array.isArray(v))return {tiktok:v,kick:[],youtube:[]};
+ return {tiktok:Array.isArray(v?.tiktok)?v.tiktok:[],kick:Array.isArray(v?.kick)?v.kick:[],youtube:Array.isArray(v?.youtube)?v.youtube:[]};
+}
+function cleanKick(raw){
+ let s=String(raw||'').trim();
+ if(!s)return '';
+ if(/^(?:https?:\/\/)?(?:www\.)?kick\.com\//i.test(s)){
+   s=s.replace(/^(?:https?:\/\/)?(?:www\.)?kick\.com\//i,'').split(/[/?#]/)[0];
+ }
+ s=s.replace(/^@/,'').toLowerCase();
+ return /^[a-z0-9_-]{1,32}$/.test(s)?s:'';
+}
+function cleanYouTube(raw){
+ let s=String(raw||'').trim();
+ if(!s)return '';
+ try{
+   if(/^https?:\/\//i.test(s)||/^(?:www\.|m\.)?(?:youtube\.com|youtu\.be)\//i.test(s)){
+     const u=new URL(/^https?:\/\//i.test(s)?s:'https://'+s);
+     const h=u.hostname.toLowerCase();
+     if(h==='youtu.be'){const v=u.pathname.replace(/^\/+/,'').split('/')[0];return /^[a-zA-Z0-9_-]{11}$/.test(v)?'v:'+v:'';}
+     if(h.endsWith('youtube.com')){
+       const v=u.searchParams.get('v');if(v&&/^[a-zA-Z0-9_-]{11}$/.test(v))return 'v:'+v;
+       const ml=u.pathname.match(/^\/(?:live|embed|shorts)\/([a-zA-Z0-9_-]{11})/);if(ml)return 'v:'+ml[1];
+       const mh=u.pathname.match(/^\/(@[a-zA-Z0-9_.-]{2,40})/);if(mh)return mh[1];
+       const mc=u.pathname.match(/^\/channel\/(UC[a-zA-Z0-9_-]{18,30})/);if(mc)return mc[1];
+     }
+     return '';
+   }
+ }catch{return '';}
+ if(/^v:[a-zA-Z0-9_-]{11}$/.test(s))return s;
+ if(/^UC[a-zA-Z0-9_-]{18,30}$/.test(s))return s;
+ if(/^@[a-zA-Z0-9_.-]{2,40}$/.test(s))return s;
+ if(/^[a-zA-Z0-9_.-]{2,40}$/.test(s))return '@'+s;
+ return '';
+}
+$('channels').onclick=()=>{
+ $('users').value=accounts.tiktok.map(x=>'@'+x).join(', ');
+ $('kickUsers').value=accounts.kick.join(', ');
+ $('ytUsers').value=accounts.youtube.map(x=>x.startsWith('v:')?'https://youtube.com/watch?v='+x.slice(2):x).join(', ');
+ $('warn').textContent='';$('dialog').showModal();
+};
 $('close').onclick=()=>$('dialog').close();
 $('connect').onsubmit=async e=>{
  e.preventDefault();
@@ -139,7 +180,17 @@ $('connect').onsubmit=async e=>{
  if(tiktok.length>4 || tiktok.some(s=>!/^[a-z0-9_.]{1,24}$/i.test(s))) {
    $('warn').textContent='En fazla 4 geçerli TikTok kullanıcı adı gir.';return;
  }
- try{await post('/save',{tiktok});$('dialog').close();toast('Kanal ayarları kaydedildi.');}
+ const rawKick=$('kickUsers').value.split(/[\s,]+/).filter(Boolean);
+ const kick=rawKick.map(cleanKick);
+ if(rawKick.length>2 || kick.some(s=>!s)) {
+   $('warn').textContent='En fazla 2 geçerli Kick kanal adı gir.';return;
+ }
+ const rawYt=$('ytUsers').value.split(/[\s,]+/).filter(Boolean);
+ const youtube=rawYt.map(cleanYouTube);
+ if(rawYt.length>2 || youtube.some(s=>!s)) {
+   $('warn').textContent='En fazla 2 geçerli YouTube kanalı veya yayın adresi gir.';return;
+ }
+ try{await post('/save',{tiktok,kick,youtube});$('dialog').close();toast('Kanal ayarları kaydedildi.');}
  catch{$('warn').textContent='Bağlantı kurulamadı.';}
 };
 $('url').value='http://localhost:4850/obs';
@@ -157,26 +208,30 @@ $('clear').onclick=async()=>{
  catch{toast('Uygulama bağlı değil.');}
 };
 function state(s){
+ const labels={waiting:'Bağlanıyor',offline:'Yayın bekleniyor',live:'Bağlı',error:'Bağlantı hatası'};
  $('status').className='status '+(s.outputs?'ok':'');
  $('status').textContent=s.outputs?s.outputs+' tarayıcı kaynağı bağlı':'Kaynak bekleniyor';
  $('lmState').textContent=({off:'Kapalı',open:'Oda bekleniyor',room:'Odada · Bağlı',live:'Odada · Canlı'})[s.room]||'Kapalı';
- $('ttState').textContent=Object.entries(s.tiktok).map(([n,v])=>'@'+n+' · '+({waiting:'Bağlanıyor',offline:'Yayın bekleniyor',live:'Bağlı',error:'Bağlantı hatası'})[v]).join('   ');
+ $('ttState').textContent=Object.entries(s.tiktok||{}).map(([n,v])=>'@'+n+' · '+(labels[v]||v)).join('   ');
+ $('kkState').textContent=Object.entries(s.kick||{}).map(([n,v])=>n+' · '+({waiting:'Bağlanıyor',offline:'Kanal bekleniyor',live:'Bağlı',error:'Bağlantı hatası'}[v]||v)).join('   ');
+ $('ytState').textContent=Object.entries(s.youtube||{}).map(([n,v])=>(n.startsWith('v:')?n.slice(2):n)+' · '+(labels[v]||v)).join('   ');
 }
 eventSource.onmessage=e=>{
  const m=JSON.parse(e.data);
  switch(m.type){
-  case 'init':connected=true;accounts=m.accounts;state(m.state);live=m.rows;
+  case 'init':connected=true;accounts=normAccounts(m.accounts);state(m.state);live=m.rows;
     if(!dirty){
       config={...defaults,...m.style};
       if(m.panel)panelConfig={...panelDefaults,...m.panel};
       $('save').textContent='Otomatik kayıt açık';
     }else save();
     paint();break;
-  case 'accounts':accounts=m.value;break;
+  case 'accounts':accounts=normAccounts(m.value);break;
   case 'style':if(!dirty){config={...defaults,...m.value};paint();}break;
   case 'panel':if(!dirty){panelConfig={...panelDefaults,...m.value};paint();}break;
   case 'rows':live=live.concat(m.value).slice(-50);if(!demo)preview.add(m.value);break;
   case 'media':for(const r of live){if(r.id===m.id){r.media=m.media;r.mediaKind=m.mediaKind;r.mediaPending=false;}}if(!demo)preview.patchMedia(m.id,m.media,m.mediaKind);break;
+  case 'avatar':for(const r of live){if(r.id===m.id)r.avatar=m.avatar;}if(!demo)preview.patchAvatar(m.id,m.avatar);break;
   case 'reset':live=m.value;show();break;
   case 'clear':live=[];show();break;
   case 'status':state(m.value);break;
