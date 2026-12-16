@@ -38,26 +38,38 @@ function normalizeTarget(raw) {
 }
 
 function extractRuns(runs) {
-  if (!Array.isArray(runs)) return { text: '', media: '', mediaKind: '' };
-  let text = '', media = '', mediaKind = '';
+  if (!Array.isArray(runs)) return { text: '', media: '', mediaKind: '', emotes: [] };
+  let text = '', plain = '', media = '', mediaKind = '';
+  const emotes = [], seenCode = new Set();
   for (const r of runs) {
     if (!r) continue;
     if (typeof r.text === 'string') {
       text += r.text;
+      plain += r.text;
     } else if (r.emoji) {
       if (r.emoji.isCustomEmoji) {
         const thumbs = r.emoji.image?.thumbnails;
         const url = Array.isArray(thumbs) && thumbs.length ? thumbs[thumbs.length - 1]?.url : '';
-        if (!media && typeof url === 'string' && /^https:\/\//i.test(url)) {
-          media = url;
-          mediaKind = /\.gif(?:[?#]|$)/i.test(url) ? 'gif' : 'image';
+        if (typeof url === 'string' && /^https:\/\//i.test(url) && emotes.length < 12) {
+          const code = ':yt' + emotes.length + ':';
+          if (!seenCode.has(code)) {
+            seenCode.add(code);
+            emotes.push({ code, url });
+          }
+          text += ' ' + code + ' ';
         }
       } else {
-        text += r.emoji.emojiId || r.emoji.shortcuts?.[0] || '';
+        const sym = r.emoji.emojiId || r.emoji.shortcuts?.[0] || '';
+        text += sym;
+        plain += sym;
       }
     }
   }
-  return { text: text.trim(), media, mediaKind };
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (!plain.trim() && emotes.length === 1) {
+    return { text: '', media: emotes[0].url, mediaKind: /\.gif(?:[?#]|$)/i.test(emotes[0].url) ? 'gif' : 'image', emotes: [] };
+  }
+  return { text: clean, media, mediaKind, emotes };
 }
 
 function pickThumb(photo) {
@@ -115,22 +127,22 @@ function parseAction(action, target) {
 
   if (item.liveChatTextMessageRenderer) {
     const m = item.liveChatTextMessageRenderer;
-    const { text, media, mediaKind } = extractRuns(m.message?.runs);
-    if (!text && !media) return null;
+    const { text, media, mediaKind, emotes } = extractRuns(m.message?.runs);
+    if (!text && !media && !emotes.length) return null;
     return {
       platform: 'youtube', kind: 'chat',
       id: m.id ? 'yt-' + m.id : '',
       user: textOf(m.authorName) || 'İzleyici',
       avatar: pickThumb(m.authorPhoto),
       mod: hasModBadge(m.authorBadges),
-      level: 0, text, media, mediaKind
+      level: 0, text, media, mediaKind, emotes
     };
   }
 
   if (item.liveChatPaidMessageRenderer) {
     const m = item.liveChatPaidMessageRenderer;
     const amount = textOf(m.purchaseAmountText);
-    const { text, media, mediaKind } = extractRuns(m.message?.runs);
+    const { text, media, mediaKind, emotes } = extractRuns(m.message?.runs);
     return {
       platform: 'youtube', kind: 'gift',
       id: m.id ? 'yt-' + m.id : '',
@@ -139,7 +151,7 @@ function parseAction(action, target) {
       mod: hasModBadge(m.authorBadges),
       level: 0,
       text: '🎁 ' + (amount || 'Super Chat') + (text ? ' — ' + text : ''),
-      media, mediaKind
+      media, mediaKind, emotes
     };
   }
 

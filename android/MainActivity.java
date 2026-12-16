@@ -21,7 +21,7 @@ import java.util.regex.*;
 import org.json.*;
 
 public final class MainActivity extends Activity {
-    private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b;
+    private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b, TW_PURPLE=0xffb983ff;
     private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)");
     private static final String SITE="https://github.com/bylordwz/ortak-chat/releases/latest";
     private final Handler ui=new Handler(Looper.getMainLooper());
@@ -78,7 +78,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.4.0";
+        String ver="2.5.0";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         release=button(ver,false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);
@@ -100,7 +100,7 @@ public final class MainActivity extends Activity {
         gap(content,10);
         LinearLayout filter=layout(true);
         Button sources=button("Tümü ▾",false,v->{
-            String[] choices={"Tümü","Lumni","TikTok","Kick","YouTube"};
+            String[] choices={"Tümü","Lumni","TikTok","Kick","YouTube","Twitch","@Etiketler","Hediyeler"};
             new AlertDialog.Builder(this).setTitle("Sohbet kaynağı").setItems(choices,(d,n)->{
                 source=n;((Button)v).setText(choices[n]+" ▾");render();
             }).show();
@@ -184,26 +184,26 @@ public final class MainActivity extends Activity {
         stream.setGravity(rows.isEmpty()?Gravity.CENTER:Gravity.BOTTOM);
         for(JSONObject row:rows){
             String plat=row.optString("platform","lumni");
-            boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat);
-            if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt))continue;
+            boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat),tw="twitch".equals(plat);
+            boolean gift="gift".equals(row.optString("kind"));
+            String rawText=row.optString("text");
+            if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt)||(source==5&&!tw)||(source==6&&!MENTION_RX.matcher(rawText).find())||(source==7&&!gift))continue;
             if("test".equals(row.optString("kind"))){
                 long baseTs=row.has("_localTs")?row.optLong("_localTs"):row.optLong("ts");
                 long rest=baseTs+8000-now;if(rest<=0)continue;next=Math.min(next,rest);
             }
-            boolean gift="gift".equals(row.optString("kind"));
-            int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:LILAC);
-            int sekerBg=tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:0xffffdfed;
+            int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:LILAC);
+            int sekerBg=tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:tw?0xffede4ff:0xffffdfed;
             int bg=new int[]{PANEL,0xff251548,0xfffff8e9,0xff0c221b,sekerBg,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff}[selected];
             boolean light=selected==2||selected==4||selected==11;
             LinearLayout card=layout(false);
             card.setBackground(round(bg,selected==3||selected==8?3:13));card.setPadding(px(13),px(9),px(13),px(10));
-            String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":"Lumni";
+            String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":tw?"Twitch":"Lumni";
             String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
-            int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:0xff783683;
-            int ownerColor=light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:MINT):selected==6&&!gift&&!tt&&!kk&&!yt?0xffffb085:selected==9&&!gift&&!tt&&!kk&&!yt?0xfff3d078:accent;
+            int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:tw?0xff5b21b6:0xff783683;
+            int ownerColor=light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:MINT):selected==6&&!gift&&!tt&&!kk&&!yt&&!tw?0xffffb085:selected==9&&!gift&&!tt&&!kk&&!yt&&!tw?0xfff3d078:accent;
             TextView owner=label(prefix+"  ·  "+badge+row.optString("user"),14,ownerColor,true);
             card.addView(owner);
-            String rawText=row.optString("text");
             SpannableStringBuilder sb=new SpannableStringBuilder();
             JSONArray tags=row.optJSONArray("tags");
             int orangeFg=light?0xffc94a00:0xffffa94d;
@@ -238,7 +238,7 @@ public final class MainActivity extends Activity {
             stream.setGravity(Gravity.CENTER);
             TextView t=label(online?"Yeni mesajları bekliyorum":"Bilgisayarını bağla",21,MINT,true);
             t.setGravity(Gravity.CENTER);stream.addView(t);gap(stream,10);
-            TextView help=label(online?"PC’de yayın odanı veya TikTok, Kick, YouTube kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nLumni, TikTok, Kick ve YouTube mesajları bilgisayardan gelir. Kodunu paylaşma.",15,MUTE,false);
+            TextView help=label(online?"PC’de yayın odanı veya TikTok, Kick, YouTube, Twitch kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nLumni, TikTok, Kick, YouTube ve Twitch mesajları bilgisayardan gelir. Kodunu paylaşma.",15,MUTE,false);
             help.setGravity(Gravity.CENTER);help.setPadding(px(12),0,px(12),0);stream.addView(help);
         }
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));

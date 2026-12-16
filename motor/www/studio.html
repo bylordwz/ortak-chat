@@ -16,7 +16,7 @@
 <symbol id="eye" viewBox="0 0 24 24"><path d="M2 12s3-7 10-7 10 7 10 7-3 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></symbol>
 </svg>
 <header class="top"><div class="wrap nav"><div class="brand"><img width="36" height="36" alt="" src="/logo.svg">Ortak Chat</div><span class="sep"></span><span class="sub">Yayın stüdyosu</span>
-<div class="right"><div class="status" id="status" role="status">Bağlanıyor</div><button id="channels"><svg><use href="#link"/></svg>Kanallar</button></div></div></header>
+<div class="right"><div class="status" id="status" role="status">Bağlanıyor</div><button id="pollBtn" type="button">Anket</button><button id="channels"><svg><use href="#link"/></svg>Kanallar</button></div></div></header>
 <main class="wrap panel">
 <section class="demo">
 <div class="heading"><h1><svg><use href="#eye"/></svg>Önizleme</h1><div class="tabs"><button class="active" id="sample">Örnek</button><button id="real">Canlı</button></div></div>
@@ -50,7 +50,7 @@
 <div class="target-tabs" role="tablist" aria-label="Ayarlanacak panel"><button type="button" role="tab" id="tabObs" class="active" aria-selected="true">OBS yayını</button><button type="button" role="tab" id="tabPanel" aria-selected="false">Okuma paneli</button></div>
 <div class="grid" id="themes"></div>
 <div class="filters">
-<label for="source">Sohbet kaynağı<select id="source"><option value="all">Tüm platformlar</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option><option value="kick">Yalnızca Kick</option><option value="youtube">Yalnızca YouTube</option></select></label>
+<label for="source">Sohbet kaynağı<select id="source"><option value="all">Tüm platformlar</option><option value="lumni">Yalnızca Lumni</option><option value="tiktok">Yalnızca TikTok</option><option value="kick">Yalnızca Kick</option><option value="youtube">Yalnızca YouTube</option><option value="twitch">Yalnızca Twitch</option></select></label>
 <label for="font">Yazı tipi<select id="font"><option value="default">Tema varsayılanı</option><option value="segoe">Segoe UI</option><option value="arial">Arial</option><option value="verdana">Verdana</option><option value="trebuchet">Trebuchet MS</option><option value="tahoma">Tahoma</option><option value="georgia">Georgia</option><option value="consolas">Consolas</option></select></label>
 </div>
 <div class="ranges">
@@ -65,8 +65,19 @@
 <label>Rozetler<input id="badges" type="checkbox"></label><label>Hediyeler<input id="gifts" type="checkbox"></label>
 <label id="motionWrap">Giriş animasyonu<input id="motion" type="checkbox"></label>
 <label id="boldWrap" hidden>Kalın yazı<input id="bold" type="checkbox"></label><label id="timestampsWrap" hidden>Saat göster<input id="timestamps" type="checkbox"></label>
+<label id="firstMsgWrap">İlk mesaj etiketi<input id="firstMsgHighlight" type="checkbox"></label>
 </div>
-<div class="foot"><span id="save" role="status">Ayarlar yükleniyor</span><div class="foot-actions"><button type="button" class="link" id="copyObs" hidden>OBS’den kopyala</button><button type="button" class="link" id="clear">Sohbeti temizle</button></div></div>
+<details class="adv" id="advBox">
+<summary>Gelişmiş · Hazır profiller, TTS, filtre ve özel CSS</summary>
+<div class="adv-body">
+<div class="presets"><button type="button" id="presetDefault">Varsayılan</button><button type="button" id="presetFps">FPS Minimal</button><button type="button" id="presetBig">Büyük Sohbet</button></div>
+<label for="ttsMode">Sesli okuma (TTS · Masaüstü)<select id="ttsMode"><option value="off">Kapalı</option><option value="gifts">Yalnızca hediyeler ve Super Chat</option><option value="mentions">Yalnızca @etiketler</option><option value="all">Tüm yeni mesajlar</option></select></label>
+<label for="blockedUsers">Bot / Kullanıcı gizle (virgülle ayır)<input id="blockedUsers" placeholder="Nightbot, StreamElements, Fossabot" autocomplete="off" spellcheck="false" maxlength="500"></label>
+<label for="blockedWords">Yasaklı kelimeler (virgülle ayır)<input id="blockedWords" placeholder="spam, link..." autocomplete="off" spellcheck="false" maxlength="500"></label>
+<label for="customCss">Özel CSS (OBS kaynağı)<textarea id="customCss" rows="3" placeholder=".row { border-radius: 14px; }" spellcheck="false" maxlength="3000"></textarea></label>
+</div>
+</details>
+<div class="foot"><span id="save" role="status">Ayarlar yükleniyor</span><div class="foot-actions"><button type="button" class="link" id="clearHighlight" hidden>Vurguyu kaldır</button><button type="button" class="link" id="copyObs" hidden>OBS’den kopyala</button><button type="button" class="link" id="clear">Sohbeti temizle</button></div></div>
 </section>
 <section class="url">
 <div class="url-title"><div class="icon"><svg><use href="#monitor"/></svg></div><div><h2>OBS tarayıcı kaynağı</h2><span>OBS’ye aynı ölçüleri gir.</span></div></div>
@@ -76,6 +87,7 @@
 <label for="height">Yükseklik <input type="number" id="height" inputmode="numeric" min="80" max="2160" step="1" value="720"></label>
 <span>px</span></div>
 <div class="address"><input id="url" readonly aria-label="OBS adresi"><button id="copyURL" class="primary"><svg><use href="#copy"/></svg><span>URL’yi kopyala</span></button></div>
+<div class="extra-urls"><span class="extra-lbl">Ek OBS widget’ları:</span><button type="button" class="chip" data-url="http://localhost:4850/obs?layout=bar">Yatay şerit (?layout=bar)</button><button type="button" class="chip" data-url="http://localhost:4850/highlight">Mesaj Vurgula (/highlight)</button><button type="button" class="chip" data-url="http://localhost:4850/alert">Uyarı Kutusu (/alert)</button><button type="button" class="chip" data-url="http://localhost:4850/poll">Canlı Anket (/poll)</button></div>
 </section>
 </main>
 <dialog id="dialog">
@@ -95,7 +107,20 @@
 <label for="ytUsers">Kanal veya canlı yayın adresi</label><input id="ytUsers" placeholder="@kanal veya youtube.com/watch?v=..." autocomplete="off" spellcheck="false" maxlength="220">
 <p>En fazla 2 kanal (@kullanıcı, kanal ID veya canlı yayın linki) gir.</p>
 <div id="ytState" class="ch-state"></div>
+<h3>Twitch</h3>
+<label for="twitchUsers">Kanal adı</label><input id="twitchUsers" placeholder="kanal veya twitch.tv/kanal" autocomplete="off" spellcheck="false" maxlength="140">
+<p>En fazla 2 kanalı virgülle ayır. 7TV ve BetterTTV ifadeleri otomatik yüklenir.</p>
+<div id="twState" class="ch-state"></div>
 <div id="warn" role="alert"></div><button class="primary">Kanalları kaydet</button></form>
+</dialog>
+<dialog id="pollDialog">
+<div class="heading"><h1>Canlı Anket (Tüm Platformlar)</h1><button class="link" id="pollClose" aria-label="Kapat">✕</button></div>
+<p>İzleyiciler sohbete <b>!1</b>, <b>!2</b>, <b>!3</b>, <b>!4</b> yazarak ortak oy kullanır.</p>
+<label for="pollQ">Anket sorusu</label><input id="pollQ" placeholder="Hangi oyuna geçelim?" autocomplete="off" maxlength="140">
+<label for="pollOpts">Seçenekler (her satıra bir seçenek, 2-4 arası)</label><textarea id="pollOpts" rows="4" placeholder="Valorant&#10;CS2&#10;Minecraft"></textarea>
+<div id="pollPreview" class="poll-live"></div>
+<div id="pollWarn" role="alert"></div>
+<div class="poll-actions"><button type="button" id="pollStart" class="primary">Anketi başlat</button><button type="button" id="pollStop">Durdur</button><button type="button" id="pollReset">Sıfırla</button></div>
 </dialog>
 <div id="notice" role="status" hidden></div>
 </body></html>

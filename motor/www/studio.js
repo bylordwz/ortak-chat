@@ -1,20 +1,23 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz'};
-const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,source:'all'};
+const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,firstMsgHighlight:true,source:'all',ttsMode:'off',blockedWords:'',blockedUsers:'',customCss:''};
 const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[
   ['lumni','Eylül','@Deniz bugün hangi haritadayız?',12,false],
   ['tiktok','Can','Son tur bayağı iyiydi 🔥',0,false],
   ['kick','Deniz','@Eylül herkese iyi yayınlar!',21,true,['VIP']],
-  ['youtube','Mavi','Bir el daha oynayalım mı? 👀',0,false]
+  ['youtube','Mavi','Bir el daha oynayalım mı? 👀',0,false],
+  ['twitch','Kaan','Merhaba! Yayına yeni geldim',6,false,['İlk mesaj']]
 ].map(([platform,user,text,level,mod,tags])=>({platform,user,text,level,mod,tags:tags||[],kind:'chat',demo:true}));
 const ranges=['size','opacity','limit','duration','bgOpacity'];
-const checks=['avatar','media','badges','gifts','motion','bold','timestamps'];
-let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[]},connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+const checks=['avatar','media','badges','gifts','motion','bold','timestamps','firstMsgHighlight'];
+let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[],twitch:[]},pollState={active:false,question:'',options:[],total:0},highlightedId='',connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
 let activeTarget=new URLSearchParams(location.search).get('tab')==='panel'?'panel':'obs';
 const current=()=>activeTarget==='panel'?panelConfig:config;
-const preview=makeStream($('preview'));
+const preview=makeStream($('preview'),{onSelect:async row=>{
+ try{await post('/highlight',{row});}catch{toast('Vurgulama gönderilemedi.');}
+}});
 const eventSource=new EventSource('/studio-events');
 let seed=349;
 function rnd(){seed=seed*16807%2147483647;return seed/2147483647;}
@@ -54,7 +57,10 @@ function paint(){
  $('timestampsWrap').hidden=!isPanel;
  $('copyObs').hidden=!isPanel;
  $('motionWrap').hidden=isPanel;
- $('demoHint').textContent=isPanel?'Bu ayarlar yalnızca masaüstü okuma panelini değiştirir.':'Bu zemin OBS’de görünmez.';
+ $('firstMsgWrap').hidden=isPanel;
+ $('advBox').hidden=isPanel;
+ $('clearHighlight').hidden=!highlightedId;
+ $('demoHint').textContent=isPanel?'Bu ayarlar yalnızca masaüstü okuma panelini değiştirir.':'Canlı sekmesinde bir mesaja tıklayarak /highlight üzerinde vurgulayabilirsin.';
  $('size').min=isPanel?11:13;$('size').max=isPanel?36:34;
  $('limit').min=isPanel?4:1;$('limit').max=isPanel?50:16;
  for(const b of $('themes').children){
@@ -71,6 +77,10 @@ function paint(){
  for(const k of checks)if(k in active)$(k).checked=!!active[k];
  $('source').value=active.source;
  $('font').value=active.font||'default';
+ $('ttsMode').value=config.ttsMode||'off';
+ if(document.activeElement!==$('blockedUsers'))$('blockedUsers').value=config.blockedUsers||'';
+ if(document.activeElement!==$('blockedWords'))$('blockedWords').value=config.blockedWords||'';
+ if(document.activeElement!==$('customCss'))$('customCss').value=config.customCss||'';
  for(const k of ['width','height'])if(document.activeElement!==$(k))$(k).value=config[k];
  const box=$('preview');
  box.classList.toggle('panel-shell',isPanel);
@@ -126,14 +136,38 @@ for(const k of ranges)$(k).oninput=()=>change({[k]:Number($(k).value)});
 for(const k of checks)$(k).onchange=()=>change({[k]:$(k).checked});
 $('source').onchange=()=>change({source:$('source').value});
 $('font').onchange=()=>change({font:$('font').value});
+$('ttsMode').onchange=()=>change({ttsMode:$('ttsMode').value},'obs');
+$('blockedUsers').oninput=()=>change({blockedUsers:$('blockedUsers').value},'obs');
+$('blockedWords').oninput=()=>change({blockedWords:$('blockedWords').value},'obs');
+$('customCss').oninput=()=>change({customCss:$('customCss').value},'obs');
+$('presetDefault').onclick=()=>{change({theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:true,media:true,badges:true},'obs');toast('Varsayılan profil uygulandı.');};
+$('presetFps').onclick=()=>{change({theme:'sade',size:17,opacity:75,limit:5,duration:20,avatar:false,media:false,badges:true},'obs');toast('FPS Minimal profili uygulandı.');};
+$('presetBig').onclick=()=>{change({theme:'gece',size:25,opacity:94,limit:10,duration:60,avatar:true,media:true,badges:true},'obs');toast('Büyük Sohbet profili uygulandı.');};
+$('clearHighlight').onclick=async()=>{try{await post('/highlight',{});}catch{toast('Uygulama bağlı değil.');}};
+for(const btn of document.querySelectorAll('.extra-urls .chip')){
+ btn.onclick=async()=>{
+  const u=btn.dataset.url;
+  try{await navigator.clipboard.writeText(u);toast('Widget adresi kopyalandı: '+u);}
+  catch{toast(u);}
+ };
+}
 $('reset').onclick=()=>change(activeTarget==='panel'?panelDefaults:defaults);
 $('copyObs').onclick=()=>{
  change({theme:config.theme,font:config.font||'default',size:config.size,opacity:config.opacity,avatar:config.avatar,media:config.media,badges:config.badges,gifts:config.gifts,source:config.source},'panel');
  toast('OBS görünümü okuma paneline kopyalandı.');
 };
 function normAccounts(v){
- if(Array.isArray(v))return {tiktok:v,kick:[],youtube:[]};
- return {tiktok:Array.isArray(v?.tiktok)?v.tiktok:[],kick:Array.isArray(v?.kick)?v.kick:[],youtube:Array.isArray(v?.youtube)?v.youtube:[]};
+ if(Array.isArray(v))return {tiktok:v,kick:[],youtube:[],twitch:[]};
+ return {tiktok:Array.isArray(v?.tiktok)?v.tiktok:[],kick:Array.isArray(v?.kick)?v.kick:[],youtube:Array.isArray(v?.youtube)?v.youtube:[],twitch:Array.isArray(v?.twitch)?v.twitch:[]};
+}
+function cleanTwitch(raw){
+ let s=String(raw||'').trim();
+ if(!s)return '';
+ if(/^(?:https?:\/\/)?(?:www\.|m\.)?twitch\.tv\//i.test(s)){
+   s=s.replace(/^(?:https?:\/\/)?(?:www\.|m\.)?twitch\.tv\//i,'').split(/[/?#]/)[0];
+ }
+ s=s.replace(/^[@#]/,'').toLowerCase();
+ return /^[a-z0-9_]{2,25}$/.test(s)?s:'';
 }
 function cleanKick(raw){
  let s=String(raw||'').trim();
@@ -171,6 +205,7 @@ $('channels').onclick=()=>{
  $('users').value=accounts.tiktok.map(x=>'@'+x).join(', ');
  $('kickUsers').value=accounts.kick.join(', ');
  $('ytUsers').value=accounts.youtube.map(x=>x.startsWith('v:')?'https://youtube.com/watch?v='+x.slice(2):x).join(', ');
+ $('twitchUsers').value=accounts.twitch.join(', ');
  $('warn').textContent='';$('dialog').showModal();
 };
 $('close').onclick=()=>$('dialog').close();
@@ -190,9 +225,32 @@ $('connect').onsubmit=async e=>{
  if(rawYt.length>2 || youtube.some(s=>!s)) {
    $('warn').textContent='En fazla 2 geçerli YouTube kanalı veya yayın adresi gir.';return;
  }
- try{await post('/save',{tiktok,kick,youtube});$('dialog').close();toast('Kanal ayarları kaydedildi.');}
+ const rawTw=$('twitchUsers').value.split(/[\s,]+/).filter(Boolean);
+ const twitch=rawTw.map(cleanTwitch);
+ if(rawTw.length>2 || twitch.some(s=>!s)) {
+   $('warn').textContent='En fazla 2 geçerli Twitch kanal adı gir.';return;
+ }
+ try{await post('/save',{tiktok,kick,youtube,twitch});$('dialog').close();toast('Kanal ayarları kaydedildi.');}
  catch{$('warn').textContent='Bağlantı kurulamadı.';}
 };
+function paintPoll(){
+ if(!pollState||(!pollState.active&&(!pollState.options||!pollState.options.length))){$('pollPreview').textContent='Aktif anket yok.';return;}
+ const lines=[(pollState.active?'● Aktif: ':'○ Kapandı: ')+pollState.question];
+ (pollState.options||[]).forEach((o,i)=>lines.push('!'+(i+1)+' '+o.label+': '+o.count+' oy'));
+ $('pollPreview').textContent=lines.join('   |   ');
+}
+$('pollBtn').onclick=()=>{$('pollWarn').textContent='';paintPoll();$('pollDialog').showModal();};
+$('pollClose').onclick=()=>$('pollDialog').close();
+$('pollStart').onclick=async()=>{
+ const question=$('pollQ').value.trim();
+ const options=$('pollOpts').value.split('\n').map(s=>s.trim()).filter(Boolean).slice(0,4);
+ if(!question||options.length<2){$('pollWarn').textContent='Bir soru ve en az 2 seçenek gir.';return;}
+ $('pollWarn').textContent='';
+ try{await post('/poll',{action:'start',question,options});toast('Anket başlatıldı. OBS adresi: http://localhost:4850/poll');}
+ catch{$('pollWarn').textContent='Anket başlatılamadı.';}
+};
+$('pollStop').onclick=async()=>{try{await post('/poll',{action:'stop'});toast('Anket durduruldu.');}catch{}};
+$('pollReset').onclick=async()=>{try{await post('/poll',{action:'reset'});toast('Anket temizlendi.');}catch{}};
 $('url').value='http://localhost:4850/obs';
 $('url').onclick=()=>$('url').select();
 $('copyURL').onclick=async()=>{
@@ -215,11 +273,14 @@ function state(s){
  $('ttState').textContent=Object.entries(s.tiktok||{}).map(([n,v])=>'@'+n+' · '+(labels[v]||v)).join('   ');
  $('kkState').textContent=Object.entries(s.kick||{}).map(([n,v])=>n+' · '+({waiting:'Bağlanıyor',offline:'Kanal bekleniyor',live:'Bağlı',error:'Bağlantı hatası'}[v]||v)).join('   ');
  $('ytState').textContent=Object.entries(s.youtube||{}).map(([n,v])=>(n.startsWith('v:')?n.slice(2):n)+' · '+(labels[v]||v)).join('   ');
+ $('twState').textContent=Object.entries(s.twitch||{}).map(([n,v])=>n+' · '+(labels[v]||v)).join('   ');
 }
 eventSource.onmessage=e=>{
  const m=JSON.parse(e.data);
  switch(m.type){
   case 'init':connected=true;accounts=normAccounts(m.accounts);state(m.state);live=m.rows;
+    if(m.poll){pollState=m.poll;paintPoll();}
+    highlightedId=m.highlighted?.id||'';preview.setHighlight(highlightedId);
     if(!dirty){
       config={...defaults,...m.style};
       if(m.panel)panelConfig={...panelDefaults,...m.panel};
@@ -232,8 +293,10 @@ eventSource.onmessage=e=>{
   case 'rows':live=live.concat(m.value).slice(-50);if(!demo)preview.add(m.value);break;
   case 'media':for(const r of live){if(r.id===m.id){r.media=m.media;r.mediaKind=m.mediaKind;r.mediaPending=false;}}if(!demo)preview.patchMedia(m.id,m.media,m.mediaKind);break;
   case 'avatar':for(const r of live){if(r.id===m.id)r.avatar=m.avatar;}if(!demo)preview.patchAvatar(m.id,m.avatar);break;
+  case 'highlight':highlightedId=m.value?.id||'';preview.setHighlight(highlightedId);$('clearHighlight').hidden=!highlightedId;break;
+  case 'poll':pollState=m.value||pollState;paintPoll();break;
   case 'reset':live=m.value;show();break;
-  case 'clear':live=[];show();break;
+  case 'clear':live=[];highlightedId='';preview.setHighlight('');$('clearHighlight').hidden=true;show();break;
   case 'status':state(m.value);break;
  }
 };

@@ -148,12 +148,27 @@ namespace OrtakChat {
 
         var content = Value(data, "content");
         string media = "", mediaKind = "";
-        var m = EmoteRx.Match(content);
-        if (m.Success) {
-          media = "https://files.kick.com/emotes/" + m.Groups[1].Value + "/fullsize";
+        var emoteMatches = EmoteRx.Matches(content);
+        var plainOnly = SpaceRx.Replace(EmoteRx.Replace(content, " "), " ").Trim();
+        var emotesList = new List<object>();
+        var seenCodes = new HashSet<string>(StringComparer.Ordinal);
+        string cleanText = plainOnly;
+        if (emoteMatches.Count == 1 && plainOnly.Length == 0) {
+          media = "https://files.kick.com/emotes/" + emoteMatches[0].Groups[1].Value + "/fullsize";
           mediaKind = "gif";
+          cleanText = "";
+        } else if (emoteMatches.Count > 0) {
+          cleanText = SpaceRx.Replace(EmoteRx.Replace(content, m => {
+            var emId = m.Groups[1].Value;
+            var emName = m.Groups[2].Value.Trim().Replace(' ', '_');
+            if (emName.Length == 0) emName = "emote";
+            var code = ":" + Limit(emName, 30) + ":";
+            if (seenCodes.Count < 12 && seenCodes.Add(code)) {
+              emotesList.Add(new { code, url = "https://files.kick.com/emotes/" + emId + "/fullsize" });
+            }
+            return " " + code + " ";
+          }), " ").Trim();
         }
-        var cleanText = SpaceRx.Replace(EmoteRx.Replace(content, " "), " ").Trim();
         if (data.TryGetValue("metadata", out var metaObj) && metaObj is Dictionary<string, object> meta &&
             meta.TryGetValue("original_sender", out var osObj) && osObj is Dictionary<string, object> origSender) {
           var origName = Value(origSender, "username");
@@ -164,7 +179,7 @@ namespace OrtakChat {
             }
           }
         }
-        if (cleanText.Length == 0 && media.Length == 0) continue;
+        if (cleanText.Length == 0 && media.Length == 0 && emotesList.Count == 0) continue;
 
         ReadIdentity(sender, out var mod, out var level, out var tags);
 
@@ -185,6 +200,7 @@ namespace OrtakChat {
           level,
           mod,
           tags,
+          emotes = emotesList.ToArray(),
           avatar,
           media,
           mediaKind,

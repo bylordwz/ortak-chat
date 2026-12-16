@@ -1,5 +1,5 @@
-ORTAK CHAT 2.4.0  |  Windows x64
-Lumni, TikTok, Kick ve YouTube sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
+ORTAK CHAT 2.5.0  |  Windows x64
+Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
 
@@ -9,9 +9,9 @@ Lumni, TikTok, Kick ve YouTube sohbetini tek pencerede izle, OBS'ye şeffaf olar
    herkese açık yayın odana gir. Bağlantıyı yeni bir yorumla dene.
    Oda penceresini kapatınca uygulama sohbeti dinlemeyi sürdürür.
    Ayır düğmesi Lumni penceresini ve bağlantısını tamamen kapatır.
-3. TikTok, Kick ve YouTube için OBS ve tema → Kanallar bölümünden kanal
-   adlarını veya YouTube canlı yayın adresini gir. TikTok'ta en fazla 4,
-   Kick ve YouTube'da en fazla 2'şer kanal ekleyebilirsin. Tümü isteğe bağlıdır.
+3. TikTok, Kick, YouTube ve Twitch için OBS ve tema → Kanallar bölümünden kanal
+   adlarını veya YouTube canlı yayın adresini gir. TikTok'ta en fazla 4;
+   Kick, YouTube ve Twitch'te en fazla 2'şer kanal ekleyebilirsin. Tümü isteğe bağlıdır.
 4. OBS ve tema ile uygulama içindeki stüdyoyu aç. Görünüm ayarları
    otomatik kaydolur. Ayarlardan sonra stüdyo penceresini kapatabilirsin.
    Ana uygulama simge durumuna küçülünce çalışmaya devam eder.
@@ -39,6 +39,11 @@ Yalnız Lumni         http://localhost:4850/obs?source=lumni
 Yalnız TikTok        http://localhost:4850/obs?source=tiktok
 Yalnız Kick          http://localhost:4850/obs?source=kick
 Yalnız YouTube       http://localhost:4850/obs?source=youtube
+Yalnız Twitch        http://localhost:4850/obs?source=twitch
+Yatay alt şerit      http://localhost:4850/obs?layout=bar
+Mesaj vurgulama      http://localhost:4850/highlight
+Uyarı kutusu         http://localhost:4850/alert
+Canlı anket          http://localhost:4850/poll
 Neon Lumni           http://localhost:4850/obs?source=lumni&theme=neon
 Sade TikTok          http://localhost:4850/obs?source=tiktok&theme=sade
 
@@ -51,10 +56,11 @@ Ana penceredeki Panel düğmesi (veya stüdyodaki Okuma paneli sekmesi) ile
 yayıncının okuduğu pencerenin temasını, yazı tipini, boyutunu, mesaj ve
 pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı,
 saat gösterimini ve platform filtresini OBS yayınından bağımsız ayarlayabilirsin.
-Lumni, TikTok, Kick ve YouTube profil fotoğrafları, turuncu @etiket bahsetmeleri
-ve kullanıcı etiketleri, Lumni sohbet GIF/fotoğrafları, TikTok emote/sticker
-görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker görselleri
-hem OBS'de hem okuma panelinde görüntülenir. Boyut
+Lumni, TikTok, Kick, YouTube ve Twitch profil fotoğrafları, turuncu @etiket
+bahsetmeleri ve kullanıcı etiketleri, satır içi çoklu emote'lar (7TV/BTTV/Twitch,
+Kick, YouTube), Lumni sohbet GIF/fotoğrafları ve TikTok emote/sticker görselleri
+hem OBS'de hem okuma panelinde görüntülenir. Masaüstünde bir karta tıklayarak
+/highlight kaynağına sabitleyebilirsin. Boyut
 düğmesi pencerenin genişliğini ve yüksekliğini ayarlar. Sağ alt köşesinden de
 sürükleyebilirsin. OBS sohbet alanı için OBS ve tema bölümündeki Genişlik ve
 Yükseklik kutularını kullan. Aynı değerleri OBS Tarayıcı özelliğine de gir.
@@ -115,7 +121,7 @@ GEREKSİNİMLER VE VERİLER
 
 64 bit Windows 10/11, .NET Framework 4.7.2 veya üzeri. Lumni ve Kick bağlantısı
 Microsoft Edge WebView2 Runtime kullanır. Node.js pakete dahildir.
-Lumni, TikTok, Kick, YouTube ve sürüm denetimi için internet gerekir. Yayın platformlarındaki
+Lumni, TikTok, Kick, YouTube, Twitch ve sürüm denetimi için internet gerekir. Yayın platformlarındaki
 değişiklikler bağlantıyı etkileyebilir. Eski sohbet geçmişi indirilmez.
 
 Adreslerdeki localhost her bilgisayarın kendisini ifade eder. Sunucu
@@ -131,7 +137,7 @@ Paylaşırken resmî indirme bağlantısını gönder. Üçüncü taraf bileşen
 motor\lisanslar ve motor\node_modules içinde bulunur. Bileşen listesi
 motor\lisanslar\BILESENLER.txt dosyasındadır.
 
-OBS kaynağı yereldir. Lumni, TikTok, Kick ve YouTube için internet bağlantısı kullanılır.
+OBS kaynağı yereldir. Lumni, TikTok, Kick, YouTube ve Twitch için internet bağlantısı kullanılır.
 TikTok bağlantısı resmî değildir ve üçüncü taraf hizmetlerle iletişim kurabilir.
 Profil görsellerini açarsan bu görseller internetten yüklenebilir. Yayın
 sırasında oda penceresini veya tüm ekranı paylaşmak yerine OBS kaynağını kullan.

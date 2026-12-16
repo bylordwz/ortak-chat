@@ -14,12 +14,15 @@
   lumni:'M12 0 15 9 24 12 15 15 12 24 9 15 0 12 9 9Z',
   tiktok:'M14 2h4a6 6 0 0 0 5 5v4a10 10 0 0 1-5-2v7a7 7 0 1 1-8-7v4a3 3 0 1 0 4 3Z',
   kick:'M3 2h6v7h3V6h3V2h6v6h-3v3h-3v2h3v3h3v6h-6v-4h-3v-3H9v7H3Z',
-  youtube:'M23 7a3 3 0 0 0-2.1-2.1C19 4.4 12 4.4 12 4.4s-7 0-8.9.5A3 3 0 0 0 1 7a31 31 0 0 0-.5 5 31 31 0 0 0 .5 5 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5A3 3 0 0 0 23 17a31 31 0 0 0 .5-5 31 31 0 0 0-.5-5ZM9.7 15.4V8.6l6 3.4Z'
+  youtube:'M23 7a3 3 0 0 0-2.1-2.1C19 4.4 12 4.4 12 4.4s-7 0-8.9.5A3 3 0 0 0 1 7a31 31 0 0 0-.5 5 31 31 0 0 0 .5 5 3 3 0 0 0 2.1 2.1c1.9.5 8.9.5 8.9.5s7 0 8.9-.5A3 3 0 0 0 23 17a31 31 0 0 0 .5-5 31 31 0 0 0-.5-5ZM9.7 15.4V8.6l6 3.4Z',
+  twitch:'M4 2 2 6v14h5v3h3l3-3h4l5-5V2H4Zm16 12-3 3h-5l-3 3v-3H5V4h15v10Zm-4-7h2v5h-2V7Zm-5 0h2v5h-2V7Z'
  };
- const clsMap={lumni:'lm',tiktok:'tt',kick:'kk',youtube:'yt'};
+ const clsMap={lumni:'lm',tiktok:'tt',kick:'kk',youtube:'yt',twitch:'tw'};
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n};
+ const safeMedia=u=>typeof u==='string'&&u.length<1500&&(/^https:\/\//i.test(u)||/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u))?u:'';
+ const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
  const mentionRx=/(^|[\s(\["',:;])(@[a-zA-Z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)/g;
- function appendTaggedText(container,str){
+ function appendPlainWithMentions(container,str){
   let last=0,m;
   mentionRx.lastIndex=0;
   while((m=mentionRx.exec(str))!==null){
@@ -31,7 +34,31 @@
   const tail=str.slice(last);
   if(tail)container.append(document.createTextNode(tail));
  }
- const safeMedia=u=>typeof u==='string'&&u.length<1500&&(/^https:\/\//i.test(u)||/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u))?u:'';
+ function appendTaggedText(container,str,emotes,allowMedia,onLoad){
+  const map=new Map();
+  if(allowMedia && Array.isArray(emotes)){
+   for(const e of emotes){
+    const u=safeMedia(e?.url);
+    if(e?.code && u)map.set(e.code,u);
+   }
+  }
+  if(!map.size){appendPlainWithMentions(container,str);return;}
+  const keys=[...map.keys()].sort((a,b)=>b.length-a.length).map(escRx);
+  const rx=new RegExp('('+keys.join('|')+')','g');
+  let last=0,m;
+  while((m=rx.exec(str))!==null){
+   if(m.index>last)appendPlainWithMentions(container,str.slice(last,m.index));
+   const code=m[1],url=map.get(code);
+   const img=el('img','inline-emote');
+   img.alt=code;img.title=code;img.referrerPolicy='no-referrer';img.decoding='async';
+   img.onload=()=>{if(onLoad)onLoad();};
+   img.onerror=()=>img.replaceWith(document.createTextNode(code));
+   img.src=url;
+   container.append(img);
+   last=m.index+code.length;
+  }
+  if(last<str.length)appendPlainWithMentions(container,str.slice(last));
+ }
  function mediaNode(m,onLoad){
   const url=safeMedia(m.media);
   if(url){
@@ -78,7 +105,7 @@
   }
   body.append(by);
   if(m.text){
-    const text=el('div','comment');text.dir='auto';appendTaggedText(text,m.text);body.append(text);
+    const text=el('div','comment');text.dir='auto';appendTaggedText(text,m.text,m.emotes,c.media!==false,onMediaLoad);body.append(text);
   }
   if(c.media!==false){
     const mn=mediaNode(m,onMediaLoad);
@@ -87,14 +114,16 @@
   a.append(body);
   return a;
  }
- function makeStream(container) {
-  let cfg, rows=[], expiration=0;
+ function makeStream(container,opts={}) {
+  let cfg, rows=[], expiration=0, activeHighlightId='';
   const nodes=new Map();
   function fit(){
-    const top=container.getBoundingClientRect().top;
+    const rect=container.getBoundingClientRect();
+    const isBar=container.classList.contains('bar');
     const last=container.lastElementChild;
     for(const node of nodes.values()){
-      const clipped=node!==last && node.getBoundingClientRect().top<top;
+      const nr=node.getBoundingClientRect();
+      const clipped=node!==last && (isBar ? nr.left<rect.left : nr.top<rect.top);
       node.style.visibility=clipped?'hidden':'visible';
     }
   }
@@ -116,6 +145,12 @@
       next=Math.min(next,life(m));
       if(!nodes.has(m)){
         const n=row(m,cfg,newRows?.includes(m),fit);
+        if(typeof opts.onSelect==='function' && !m.demo && m.id){
+          n.classList.add('selectable');
+          n.title='Ekrana sabitlemek için tıkla';
+          n.onclick=()=>opts.onSelect(m);
+        }
+        if(activeHighlightId && m.id===activeHighlightId) n.classList.add('pinned');
         nodes.set(m,n);container.append(n);
       }
     }
@@ -132,6 +167,10 @@
       else container.style.removeProperty('--font');
       container.classList.toggle('bold-text',!!c.bold);
       nodes.clear();container.replaceChildren();draw();
+    },
+    setHighlight(id){
+      activeHighlightId=id||'';
+      for(const [m,n] of nodes) n.classList.toggle('pinned',Boolean(activeHighlightId && m.id===activeHighlightId));
     },
     replace(list){rows=list.slice(-50);draw();},
     add(list){rows=rows.concat(list).slice(-50);draw(list);},
@@ -172,20 +211,29 @@
   };
  }
  window.makeStream=makeStream;
+ window.OrtakRender={row,icons,clsMap,fontStacks};
  if(!document.body.classList.contains('obs'))return;
  const stream=makeStream(document.getElementById('stream'));
  const query=new URLSearchParams(location.search);
+ let customStyleTag=null;
+ function applyCustomCss(css){
+   if(!customStyleTag){customStyleTag=document.createElement('style');customStyleTag.id='ortakCustomCss';document.head.append(customStyleTag);}
+   customStyleTag.textContent=typeof css==='string'?css:'';
+ }
  function style(c){
-   if(['lumni','tiktok','kick','youtube','all'].includes(query.get('source')))c.source=query.get('source');
+   if(['lumni','tiktok','kick','youtube','twitch','all'].includes(query.get('source')))c.source=query.get('source');
    if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'].includes(query.get('theme')))c.theme=query.get('theme');
    if(Object.hasOwn(fontStacks,query.get('font')))c.font=query.get('font');
    const box=document.getElementById('stream');
+   const isBar=query.get('layout')==='bar';
+   box.classList.toggle('bar',isBar);
    for(const [key,min,max] of [['width',160,3840],['height',80,2160]]){
     const value=query.has(key)?Number(query.get(key)):c[key];
     const pixels=Number.isFinite(value)?Math.min(max,Math.max(min,Math.round(value))):c[key];
     box.style[key]='min(100%, '+pixels+'px)';
    }
    box.style.top='auto';box.style.right='auto';
+   applyCustomCss(c.customCss||'');
    stream.set(c);
  }
  const events=new EventSource('/events');

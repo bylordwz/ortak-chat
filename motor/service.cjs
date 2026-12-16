@@ -5,6 +5,7 @@ const http = require('node:http');
 const crypto = require('node:crypto');
 const readline = require('node:readline');
 const { normalizeTarget: normalizeYouTube } = require('./youtube.cjs');
+const { normalizeChannel: normalizeTwitch } = require('./twitch.cjs');
 const root = path.join(__dirname,'www');
 const port = 4850;
 const address = '127.0.0.1';
@@ -12,12 +13,12 @@ const hosts = new Set(['localhost:'+port, address+':'+port]);
 const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homedir(), 'OrtakChatStudio');
 const file = path.join(configDir, 'tercihler.json');
 const mediaToken = crypto.randomBytes(16).toString('hex');
-const platforms = ['lumni','tiktok','kick','youtube'];
-const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, source:'all', tiktok:[], kick:[], youtube:[]};
+const platforms = ['lumni','tiktok','kick','youtube','twitch'];
+const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, firstMsgHighlight:true, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
 const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
 const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
-const options = {theme:themes, font:fonts, source:['all',...platforms]};
+const options = {theme:themes, font:fonts, source:['all',...platforms], ttsMode:['off','gifts','mentions','all']};
 const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
 const panelRange = {size:[11,36], opacity:[0,100], bgOpacity:[0,100], limit:[4,50], duration:[0,180]};
 function cleanKickSlug(raw) {
@@ -28,6 +29,19 @@ function cleanKickSlug(raw) {
   }
   s = s.replace(/^@/, '').toLowerCase();
   return /^[a-z0-9_-]{1,32}$/.test(s) ? s : '';
+}
+function cleanCss(raw) {
+  if (typeof raw !== 'string') return '';
+  return raw
+    .replace(/<\/?style[^>]*>/gi, '')
+    .replace(/@import\b/gi, '')
+    .replace(/expression\s*\(/gi, '')
+    .replace(/javascript:/gi, '')
+    .slice(0, 3000);
+}
+function cleanCsv(raw, maxLen = 500) {
+  if (typeof raw !== 'string') return '';
+  return raw.replace(/[\x00-\x1F\x7f]/g, ' ').trim().slice(0, maxLen);
 }
 function cleanPanel(raw) {
   const out = {...panelDefaults};
@@ -42,25 +56,37 @@ function clean(raw) {
   if (!raw || typeof raw!=='object') return out;
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
   for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
-  for (const k of ['avatar','badges','gifts','media','motion']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  for (const k of ['avatar','badges','gifts','media','motion','firstMsgHighlight']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  if (typeof raw.blockedWords==='string') out.blockedWords=cleanCsv(raw.blockedWords);
+  if (typeof raw.blockedUsers==='string') out.blockedUsers=cleanCsv(raw.blockedUsers);
+  if (typeof raw.customCss==='string') out.customCss=cleanCss(raw.customCss);
   if (Array.isArray(raw.tiktok)) out.tiktok=[...new Set(raw.tiktok.map(s=>String(s).toLowerCase().trim().replace(/^@/,'')).filter(s=>/^[a-z0-9_.]{1,24}$/.test(s)))].slice(0,4);
   if (Array.isArray(raw.kick)) out.kick=[...new Set(raw.kick.map(cleanKickSlug).filter(Boolean))].slice(0,2);
   if (Array.isArray(raw.youtube)) out.youtube=[...new Set(raw.youtube.map(normalizeYouTube).filter(Boolean))].slice(0,2);
+  if (Array.isArray(raw.twitch)) out.twitch=[...new Set(raw.twitch.map(normalizeTwitch).filter(Boolean))].slice(0,2);
   out.panel = cleanPanel(raw.panel);
   return out;
 }
 let settings = {...defaults, panel:{...panelDefaults}};
 try { settings = clean(JSON.parse(fs.readFileSync(file,'utf8'))); } catch {}
 let history = [], pending = [], batchTimer = null;
+let highlighted = null;
+const poll = { active: false, question: '', options: [], counts: [], voters: new Set() };
+const pollPayload = () => ({
+  active: poll.active,
+  question: poll.question,
+  options: poll.options.map((label, i) => ({ label, count: poll.counts[i] || 0 })),
+  total: poll.counts.reduce((a, b) => a + b, 0)
+});
 const clients = new Map(), seen = new Set();
 const mediaStore = new Map();
 let mediaBytes = 0;
 const MAX_MEDIA_ITEMS = 32, MAX_MEDIA_BYTES = 24 * 1024 * 1024, MAX_SINGLE_MEDIA = 6 * 1024 * 1024;
 const ALLOWED_MIME = new Set(['image/gif','image/jpeg','image/png','image/webp']);
 let room = 'off';
-let tiktok = {}, kick = {}, youtube = {};
-const state = () => ({room, tiktok, kick, youtube, outputs:[...clients.values()].filter(mode=>mode==='obs').length});
-const accountsPayload = () => ({tiktok:settings.tiktok, kick:settings.kick, youtube:settings.youtube});
+let tiktok = {}, kick = {}, youtube = {}, twitch = {};
+const state = () => ({room, tiktok, kick, youtube, twitch, outputs:[...clients.values()].filter(mode=>mode==='obs').length});
+const accountsPayload = () => ({tiktok:settings.tiktok, kick:settings.kick, youtube:settings.youtube, twitch:settings.twitch});
 function native(event) {
   process.stdout.write(JSON.stringify(event)+'\n');
 }
@@ -77,8 +103,13 @@ function broadcast(event, studioOnly=false) {
 }
 function status() {broadcast({type:'status',value:state()},true);}
 function presentation() {
-  const {tiktok,kick,youtube,panel,...style}=settings;
+  const {tiktok,kick,youtube,twitch,panel,blockedWords,blockedUsers,...style}=settings;
   return style;
+}
+function filterLists() {
+  const words = settings.blockedWords.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,40);
+  const users = new Set(settings.blockedUsers.split(',').map(s=>s.trim().toLowerCase().replace(/^@/,'')).filter(Boolean).slice(0,40));
+  return { words, users };
 }
 function emitConfig() {
   broadcast({type:'style',value:presentation()});
@@ -131,20 +162,24 @@ function attachMedia(msgId, mediaUrl, mediaKind) {
   }
   if (updatedHistory) broadcast({type:'media', id, media, mediaKind:kind});
 }
-function attachAvatar(msgId, avatarUrl, userMatch) {
+function attachAvatar(msgId, avatarUrl, userMatch, platformMatch) {
   const avatar = typeof avatarUrl === 'string' && avatarUrl.length < 1500 && /^https:\/\//i.test(avatarUrl) ? avatarUrl : '';
   if (!avatar) return;
   const id = text(msgId, 300);
   const user = text(userMatch, 50);
   const patchedIds = [];
   for (const r of pending) {
-    if ((id && r.id === id) || (user && r.platform === 'kick' && r.user === user && !r.avatar)) r.avatar = avatar;
+    if ((id && r.id === id) || (user && (!platformMatch || r.platform === platformMatch) && r.user === user && !r.avatar)) r.avatar = avatar;
   }
   for (const r of history) {
-    if ((id && r.id === id) || (user && r.platform === 'kick' && r.user === user && !r.avatar)) {
+    if ((id && r.id === id) || (user && (!platformMatch || r.platform === platformMatch) && r.user === user && !r.avatar)) {
       r.avatar = avatar;
       if (r.id) patchedIds.push(r.id);
     }
+  }
+  if (highlighted && highlighted.id && patchedIds.includes(highlighted.id)) {
+    highlighted.avatar = avatar;
+    broadcast({type:'highlight', value:highlighted});
   }
   for (const pid of patchedIds) broadcast({type:'avatar', id:pid, avatar});
 }
@@ -156,6 +191,18 @@ function failMedia(msgId, mediaKind) {
   for (const r of history) if (r.id === id) { r.mediaPending = false; updatedHistory = true; }
   if (updatedHistory) broadcast({type:'media', id, media:'', mediaKind: ['gif','image'].includes(mediaKind)?mediaKind:'image'});
 }
+function handlePollVote(row) {
+  if (!poll.active || row.kind !== 'chat' || !row.text) return;
+  const m = row.text.trim().match(/^(?:!(?:oy\s*)?([1-4])\b|([1-4])$)/i);
+  if (!m) return;
+  const idx = Number(m[1] || m[2]) - 1;
+  if (idx < 0 || idx >= poll.options.length) return;
+  const vkey = row.platform + ':' + row.user.toLowerCase();
+  if (poll.voters.has(vkey)) return;
+  poll.voters.add(vkey);
+  poll.counts[idx] = (poll.counts[idx] || 0) + 1;
+  broadcast({type:'poll', value:pollPayload()});
+}
 function push(data) {
   if(!data || !platforms.includes(data.platform)) return;
   if(!['chat','gift','test'].includes(data.kind)) return;
@@ -163,7 +210,24 @@ function push(data) {
   const media=validMediaUrl(data.media);
   const mediaPending=!!data.mediaPending && !media;
   const mediaKind=['gif','image'].includes(data.mediaKind)?data.mediaKind:'';
-  if(!message && !media && !mediaPending) return;
+  const emotes=[];
+  if(Array.isArray(data.emotes)){
+    for(const em of data.emotes){
+      const code=text(em?.code,40);
+      const url=validMediaUrl(em?.url);
+      if(code && url && emotes.length<12) emotes.push({code,url});
+    }
+  }
+  if(!message && !media && !mediaPending && !emotes.length) return;
+  const user=text(data.user,50)||'İzleyici';
+  if(data.kind!=='test'){
+    const {words,users}=filterLists();
+    if(users.has(user.toLowerCase().replace(/^@/,''))) return;
+    if(message && words.length){
+      const low=message.toLowerCase();
+      if(words.some(w=>low.includes(w))) return;
+    }
+  }
   const rawId=text(data.id,300);
   const key=data.platform+':'+data.kind+':'+rawId;
   if(rawId && seen.has(key)) return;
@@ -171,20 +235,60 @@ function push(data) {
   if(seen.size>1200) seen.delete(seen.values().next().value);
   let avatar='';
   if(typeof data.avatar==='string' && data.avatar.length<1500 && /^https:\/\//i.test(data.avatar)) avatar=data.avatar;
-  const tags=Array.isArray(data.tags)?data.tags.map(t=>text(t,20)).filter(Boolean).slice(0,3):[];
-  const row={id:rawId,platform:data.platform,kind:data.kind,user:text(data.user,50)||'İzleyici',text:message,
-    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,tags,avatar,
+  let tags=Array.isArray(data.tags)?data.tags.map(t=>text(t,20)).filter(Boolean).slice(0,3):[];
+  if(!settings.firstMsgHighlight) tags=tags.filter(t=>t!=='İlk mesaj');
+  const row={id:rawId,platform:data.platform,kind:data.kind,user,text:message,
+    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,firstMsg:!!data.firstMsg,tags,emotes,avatar,
     media,mediaKind,mediaPending,ts:Date.now()};
   pending.push(row);
   if (pending.length>50) pending.shift();
   if (!batchTimer) batchTimer=setTimeout(flush,90);
+  if (row.kind==='gift') broadcast({type:'alert', value:row});
+  handlePollVote(row);
 }
 function clear() {
-  clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];
+  clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;
   mediaStore.clear();mediaBytes=0;
   broadcast({type:'clear'});
 }
-let ttConnector = null, ytConnector = null;
+function setHighlight(cmd) {
+  let next = null;
+  if (cmd && cmd.row && typeof cmd.row === 'object') {
+    const rid = text(cmd.row.id, 300);
+    if (!highlighted || !rid || highlighted.id !== rid) next = cmd.row;
+  } else if (cmd && cmd.id) {
+    const rid = text(cmd.id, 300);
+    if (!highlighted || highlighted.id !== rid) {
+      next = history.find(r => r.id === rid) || pending.find(r => r.id === rid) || null;
+    }
+  }
+  highlighted = next;
+  broadcast({type:'highlight', value:highlighted});
+}
+function handlePollAction(body) {
+  const act = String(body?.action || '');
+  if (act === 'start') {
+    const q = text(body?.question, 140);
+    const opts = Array.isArray(body?.options) ? body.options.map(s=>text(s,50)).filter(Boolean).slice(0,4) : [];
+    if (!q || opts.length < 2) return false;
+    poll.active = true;
+    poll.question = q;
+    poll.options = opts;
+    poll.counts = opts.map(()=>0);
+    poll.voters.clear();
+  } else if (act === 'stop') {
+    poll.active = false;
+  } else if (act === 'reset') {
+    poll.active = false;
+    poll.question = '';
+    poll.options = [];
+    poll.counts = [];
+    poll.voters.clear();
+  } else return false;
+  broadcast({type:'poll', value:pollPayload()});
+  return true;
+}
+let ttConnector = null, ytConnector = null, twConnector = null;
 function syncTikTok() {
   if (!ttConnector && settings.tiktok.length) {
     try {
@@ -211,6 +315,19 @@ function syncYouTube() {
   ytConnector?.sync(settings.youtube);
   status();
 }
+function syncTwitch() {
+  if (!twConnector && settings.twitch.length) {
+    try {
+      twConnector=require('./twitch.cjs').init(push,(account,mode)=>{
+        if(!settings.twitch.includes(account))return;
+        if(twitch[account]!==mode) {twitch[account]=mode;status();}
+      },(msgId,avatarUrl)=>attachAvatar(msgId,avatarUrl,'','twitch'));
+    } catch {for(const a of settings.twitch) twitch[a]='error';}
+  }
+  for(const a of Object.keys(twitch)) if(!settings.twitch.includes(a)) delete twitch[a];
+  twConnector?.sync(settings.twitch);
+  status();
+}
 function syncKick() {
   for(const a of Object.keys(kick)) if(!settings.kick.includes(a)) delete kick[a];
   for(const a of settings.kick) if(!kick[a]) kick[a]='waiting';
@@ -226,22 +343,31 @@ function update(raw) {
   const ttChanged = next.tiktok.join(',')!==settings.tiktok.join(',');
   const kkChanged = next.kick.join(',')!==settings.kick.join(',');
   const ytChanged = next.youtube.join(',')!==settings.youtube.join(',');
+  const twChanged = next.twitch.join(',')!==settings.twitch.join(',');
   settings=next;
-  if (ttChanged || kkChanged || ytChanged) {
+  if (ttChanged || kkChanged || ytChanged || twChanged) {
     const drop = new Set();
     if (ttChanged) drop.add('tiktok');
     if (kkChanged) drop.add('kick');
     if (ytChanged) drop.add('youtube');
+    if (twChanged) drop.add('twitch');
     history=history.filter(m=>!drop.has(m.platform));
     pending=pending.filter(m=>!drop.has(m.platform));
     broadcast({type:'reset',value:history});
     if (ttChanged) syncTikTok();
     if (kkChanged) syncKick();
     if (ytChanged) syncYouTube();
+    if (twChanged) syncTwitch();
   }
   emitConfig();
 }
-const assets = {'/':'studio.html','/obs':'obs.html','/obs/':'obs.html','/studio':'studio.html','/chat.css':'chat.css','/studio.css':'studio.css','/chat.js':'chat.js','/studio.js':'studio.js','/logo.svg':'logo.svg'};
+const assets = {
+  '/':'studio.html','/obs':'obs.html','/obs/':'obs.html','/studio':'studio.html',
+  '/highlight':'highlight.html','/highlight/':'highlight.html','/highlight.js':'highlight.js',
+  '/alert':'alert.html','/alert/':'alert.html','/alert.js':'alert.js',
+  '/poll':'poll.html','/poll/':'poll.html','/poll.js':'poll.js',
+  '/chat.css':'chat.css','/studio.css':'studio.css','/chat.js':'chat.js','/studio.js':'studio.js','/logo.svg':'logo.svg'
+};
 const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'};
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
@@ -303,19 +429,19 @@ const server=http.createServer(async(req,res)=>{
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});
     res.write('retry: 1800\n\n');
     clients.set(res,mode);
-    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload()}:{})}));
+    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,highlighted,poll:pollPayload(),...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload()}:{})}));
     res.on('close',()=>{ clients.delete(res); if(mode==='obs') status(); });
     if(mode==='obs') status();
     return;
   }
-  if(req.method==='POST' && ['/save','/clear','/test'].includes(p)) {
+  if(req.method==='POST' && ['/save','/clear','/test','/highlight','/poll'].includes(p)) {
     const ct=(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
     if(req.headers.origin!==origin || ct!=='application/json')return fail(403);
     try {
       const chunks=[];
       let size=0;
       for await(const c of req) {
-        if((size+=c.length)>8192) return fail(413);
+        if((size+=c.length)>16384) return fail(413);
         chunks.push(c);
       }
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
@@ -324,6 +450,10 @@ const server=http.createServer(async(req,res)=>{
       if (p==='/test') {
         const plat = platforms.includes(settings.source) ? settings.source : 'lumni';
         push({platform:plat,kind:'test',user:'Yayın testi',text:'Sohbet ekranda görünüyor ✨'});
+      }
+      if (p==='/highlight') setHighlight(body);
+      if (p==='/poll') {
+        if (!handlePollAction(body)) return fail(400);
       }
       res.writeHead(200,{'Content-Type':'application/json'});res.end('{"ok":true}');
     } catch {fail(400);}
@@ -336,6 +466,7 @@ server.listen(port,address,()=>{
   native({type:'init',style:presentation(),panel:settings.panel,state:state(),mediaToken,kick:settings.kick});
   syncTikTok();
   syncYouTube();
+  syncTwitch();
   if (settings.kick.length) syncKick();
 });
 server.on('clientError',(_,socket)=>socket.destroy());
@@ -345,6 +476,7 @@ input.on('line',line=>{
   try {
     const cmd=JSON.parse(line);
     if(cmd.type==='clear') clear();
+    if(cmd.type==='highlight') setHighlight(cmd);
     if(cmd.type==='phones'){
       if(!mobile)mobile=require('./mobile.cjs').create(native,()=>({rows:history,style:presentation()}));
       native({type:'adapters',items:mobile.adapters()});
@@ -359,10 +491,11 @@ input.on('line',line=>{
     }
     if(cmd.type==='media' && typeof cmd.id==='string') attachMedia(cmd.id, cmd.media, cmd.mediaKind);
     if(cmd.type==='media-fail' && typeof cmd.id==='string') failMedia(cmd.id, cmd.mediaKind);
-    if(cmd.type==='avatar' && typeof cmd.avatar==='string') attachAvatar(cmd.id, cmd.avatar, cmd.user);
+    if(cmd.type==='avatar' && typeof cmd.avatar==='string') attachAvatar(cmd.id, cmd.avatar, cmd.user, 'kick');
     if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'lumni'});
     if (cmd.type==='kick' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'kick'});
     if (cmd.type==='youtube' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'youtube'});
+    if (cmd.type==='twitch' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'twitch'});
   }catch{}
 });
 input.on('close',()=>process.exit(0));
