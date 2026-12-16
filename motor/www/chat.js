@@ -114,18 +114,23 @@
   a.append(body);
   return a;
  }
- function makeStream(container,opts={}) {
-  let cfg, rows=[], expiration=0, activeHighlightId='';
+  function makeStream(container,opts={}) {
+  let cfg, rows=[], expiration=0, activeHighlightId='', fitRaf=0;
   const nodes=new Map();
   function fit(){
+    fitRaf=0;
     const rect=container.getBoundingClientRect();
     const isBar=container.classList.contains('bar');
     const last=container.lastElementChild;
+    const checks=[];
     for(const node of nodes.values()){
       const nr=node.getBoundingClientRect();
-      const clipped=node!==last && (isBar ? nr.left<rect.left : nr.top<rect.top);
-      node.style.visibility=clipped?'hidden':'visible';
+      checks.push([node, node!==last && (isBar ? nr.left<rect.left : nr.top<rect.top)]);
     }
+    for(const [node, clipped] of checks) node.style.visibility=clipped?'hidden':'visible';
+  }
+  function scheduleFit(){
+    if(!fitRaf) fitRaf=requestAnimationFrame(fit);
   }
   new ResizeObserver(fit).observe(container);
   function draw(newRows) {
@@ -139,12 +144,14 @@
       if(cfg.media===false&&!m.text)return false;
       return life(m)>now;
     }).slice(-cfg.limit);
-    for(const [m,n] of nodes) if(!visible.includes(m)){n.remove();nodes.delete(m);}
+    const visSet=new Set(visible);
+    const freshSet=Array.isArray(newRows)?new Set(newRows):null;
+    for(const [m,n] of nodes) if(!visSet.has(m)){n.remove();nodes.delete(m);}
     let next=Infinity;
     for(const m of visible) {
       next=Math.min(next,life(m));
       if(!nodes.has(m)){
-        const n=row(m,cfg,newRows?.includes(m),fit);
+        const n=row(m,cfg,freshSet?.has(m),scheduleFit);
         if(typeof opts.onSelect==='function' && !m.demo && m.id){
           n.classList.add('selectable');
           n.title='Ekrana sabitlemek için tıkla';

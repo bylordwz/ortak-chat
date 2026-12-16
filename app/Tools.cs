@@ -380,7 +380,7 @@ namespace OrtakChat {
         int pct=total>0?(int)Math.Min(100,received*100/total):0;
         string mb=string.Format(System.Globalization.CultureInfo.GetCultureInfo("tr-TR"),"{0:0.0} MB",received/1048576.0);
         string totMb=total>0?string.Format(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")," / {0:0.0} MB",total/1048576.0):"";
-        Dispatcher.BeginInvoke(new Action(()=>{
+        _=Dispatcher.BeginInvoke(new Action(()=>{
          if(total>0)dlg.Bar.Value=pct; else dlg.Bar.IsIndeterminate=true;
          dlg.Detail.Text=(total>0?("%"+pct+"  ·  "):"")+mb+totMb;
         }));
@@ -388,7 +388,7 @@ namespace OrtakChat {
       }
      }
      cts.Token.ThrowIfCancellationRequested();
-     Dispatcher.BeginInvoke(new Action(()=>{
+     _=Dispatcher.BeginInvoke(new Action(()=>{
       dlg.Bar.IsIndeterminate=true;
       dlg.Detail.Text="Paket doğrulanıyor ve açılıyor…";
      }));

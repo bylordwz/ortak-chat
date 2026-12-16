@@ -95,7 +95,15 @@ namespace OrtakChat {
   int ttsQueued;
   string localFilter="all", highlightedId="";
   IntPtr hwnd;
-  bool locked,registered,exiting,ready,failed;
+  sealed class CardTag {
+   public ChatRow Row;
+   public Border MediaHolder;
+   public Border AvatarBox;
+   public Brush BaseBorder;
+   public Thickness BaseThickness;
+  }
+  static readonly System.Globalization.CultureInfo TrCulture=System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
+  bool locked,registered,exiting,ready,failed,dirtyWhileMinimized;
   readonly DispatcherTimer toast=new DispatcherTimer{Interval=TimeSpan.FromSeconds(3)};
   readonly DispatcherTimer expireTimer=new DispatcherTimer();
   [DllImport("user32.dll")] static extern int GetWindowLong(IntPtr h,int index);
@@ -117,7 +125,7 @@ namespace OrtakChat {
     }catch{}
     RoomBtn.IsEnabled=StyleBtn.IsEnabled=PanelBtn.IsEnabled=false;
     toast.Tick+=(s,e)=>{toast.Stop();ShowState();};
-    expireTimer.Tick+=(s,e)=>{expireTimer.Stop();Redraw();};
+    expireTimer.Tick+=(s,e)=>{expireTimer.Stop();PruneExpiredCards();};
     SourceInitialized+=(s,e)=>{
       hwnd=new WindowInteropHelper(this).Handle;
       ShowPrivacy(ScreenGuard.Protect(this));
@@ -126,7 +134,7 @@ namespace OrtakChat {
       if(!registered){LockBtn.IsEnabled=false;LockBtn.ToolTip="F8 başka bir uygulama tarafından kullanılıyor.";}
     };
     Loaded+=(s,e)=>{InitTray();Start();CheckRelease(false);updateTimer.Tick+=(a,b)=>CheckRelease(false);updateTimer.Start();};
-    StateChanged+=(s,e)=>{if(WindowState!=WindowState.Minimized)Redraw();};
+    StateChanged+=(s,e)=>{if(WindowState!=WindowState.Minimized&&dirtyWhileMinimized){dirtyWhileMinimized=false;Redraw();}};
     Closing+=Finish;
   }
   void InitTray(){
@@ -250,7 +258,10 @@ namespace OrtakChat {
             foreach(var r in rows){
               if(r.id==mid){r.media=murl??"";r.mediaKind=mkind;r.mediaPending=false;hit=true;}
             }
-            if(hit&&WindowState!=WindowState.Minimized)PatchCardMedia(mid,murl??"");
+            if(hit){
+              if(WindowState==WindowState.Minimized)dirtyWhileMinimized=true;
+              else PatchCardMedia(mid,murl??"");
+            }
           }
           break;
         case "avatar":
@@ -261,7 +272,10 @@ namespace OrtakChat {
             foreach(var r in rows){
               if(r.id==aid){r.avatar=aurl;hit=true;}
             }
-            if(hit&&WindowState!=WindowState.Minimized)PatchCardAvatar(aid,aurl);
+            if(hit){
+              if(WindowState==WindowState.Minimized)dirtyWhileMinimized=true;
+              else PatchCardAvatar(aid,aurl);
+            }
           }
           break;
         case "reset":
@@ -272,7 +286,7 @@ namespace OrtakChat {
           else MaybeSpeak(incoming);
           rows.AddRange(incoming);
           if(rows.Count>50)rows.RemoveRange(0,rows.Count-50);
-          if(WindowState==WindowState.Minimized)break;
+          if(WindowState==WindowState.Minimized){dirtyWhileMinimized=true;break;}
           if(reset)Redraw();
           else Append(incoming);
           break;
@@ -346,27 +360,27 @@ namespace OrtakChat {
   void PatchCardMedia(string msgId,string rawUrl){
     if(!panel.media)return;
     foreach(UIElement child in Chat.Children){
-      if(child is Border card && card.Tag is Tuple<string,Border,Border,Brush,Thickness> info && info.Item1==msgId){
-        if(string.IsNullOrEmpty(rawUrl)){info.Item2.Child=null;info.Item2.Visibility=Visibility.Collapsed;}
-        else LoadCardMedia(info.Item2,rawUrl);
+      if(child is Border card && card.Tag is CardTag info && info.Row.id==msgId){
+        if(string.IsNullOrEmpty(rawUrl)){info.MediaHolder.Child=null;info.MediaHolder.Visibility=Visibility.Collapsed;}
+        else LoadCardMedia(info.MediaHolder,rawUrl);
       }
     }
   }
   void PatchCardAvatar(string msgId,string avatarUrl){
     if(!panel.avatar||string.IsNullOrEmpty(avatarUrl))return;
     foreach(UIElement child in Chat.Children){
-      if(child is Border card && card.Tag is Tuple<string,Border,Border,Brush,Thickness> info && info.Item1==msgId && info.Item3!=null){
-        LoadCardAvatar(info.Item3,avatarUrl);
+      if(child is Border card && card.Tag is CardTag info && info.Row.id==msgId && info.AvatarBox!=null){
+        LoadCardAvatar(info.AvatarBox,avatarUrl);
       }
     }
   }
   static readonly Regex MentionRx=new Regex(@"(^|[\s(\[""',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])",RegexOptions.Compiled);
   void RefreshHighlightBorders(){
     foreach(UIElement child in Chat.Children){
-      if(child is Border card && card.Tag is Tuple<string,Border,Border,Brush,Thickness> info){
-        bool pin=!string.IsNullOrEmpty(highlightedId)&&info.Item1==highlightedId;
-        card.BorderBrush=pin?ColorBrush("#86F5CD"):info.Item4;
-        card.BorderThickness=pin?new Thickness(2):info.Item5;
+      if(child is Border card && card.Tag is CardTag info && !string.IsNullOrEmpty(info.Row.id)){
+        bool pin=!string.IsNullOrEmpty(highlightedId)&&info.Row.id==highlightedId;
+        card.BorderBrush=pin?ColorBrush("#86F5CD"):info.BaseBorder;
+        card.BorderThickness=pin?new Thickness(2):info.BaseThickness;
       }
     }
   }
@@ -488,7 +502,7 @@ namespace OrtakChat {
     Border avBox=null;
     if(panel.avatar){
       double avSize=Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
-      string initial=!string.IsNullOrWhiteSpace(r.user)?r.user.Trim().Substring(0,1).ToUpper(System.Globalization.CultureInfo.GetCultureInfo("tr-TR")):"?";
+      string initial=!string.IsNullOrWhiteSpace(r.user)?r.user.Trim().Substring(0,1).ToUpper(TrCulture):"?";
       avBox=new Border{
         Width=avSize,Height=avSize,Margin=new Thickness(0,1,8,0),
         CornerRadius=new CornerRadius(theme=="terminal"?0:theme=="retro"?2:avSize/2),
@@ -507,15 +521,23 @@ namespace OrtakChat {
     }else{
       box.Child=contentStack;
     }
-    if(!string.IsNullOrEmpty(r.id)){
-      box.Tag=Tuple.Create(r.id,mediaHolder,avBox,(Brush)accent,baseThickness);
-      if(r.kind!="test"){
-        box.Cursor=Cursors.Hand;
-        box.ToolTip="OBS /highlight kaynağına sabitlemek için tıkla";
-        box.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;Send(new{type="highlight",row=r});};
-      }
+    box.Tag=new CardTag{Row=r,MediaHolder=mediaHolder,AvatarBox=avBox,BaseBorder=accent,BaseThickness=baseThickness};
+    if(!string.IsNullOrEmpty(r.id)&&r.kind!="test"){
+      box.Cursor=Cursors.Hand;
+      box.ToolTip="OBS /highlight kaynağına sabitlemek için tıkla";
+      box.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;Send(new{type="highlight",row=r});};
     }
     return box;
+  }
+  void PruneExpiredCards(){
+    long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+    for(int i=Chat.Children.Count-1;i>=0;i--){
+      if(Chat.Children[i] is Border card && card.Tag is CardTag info && Expiry(info.Row)<=now){
+        Chat.Children.RemoveAt(i);
+      }
+    }
+    Welcome.Visibility=Chat.Children.Count==0?Visibility.Visible:Visibility.Collapsed;
+    ScheduleExpiry(now);
   }
   long Expiry(ChatRow m){
     if(m.kind=="test")return m.ts+8000;

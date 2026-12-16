@@ -17,6 +17,7 @@ namespace OrtakChat {
   public int[] DelaysMs;
   public int Width;
   public int Height;
+  public long EstimatedBytes;
  }
 
  internal static class MediaLoader {
@@ -30,6 +31,8 @@ namespace OrtakChat {
   static readonly object MediaLock = new object();
   static readonly Dictionary<string, DecodedMedia> MediaCache = new Dictionary<string, DecodedMedia>(StringComparer.Ordinal);
   static readonly LinkedList<string> MediaOrder = new LinkedList<string>();
+  static long MediaCacheBytes;
+  const long MaxMediaCacheBytes = 48L * 1024 * 1024;
   static readonly Dictionary<string, DateTime> MediaMiss = new Dictionary<string, DateTime>(StringComparer.Ordinal);
   static readonly Dictionary<string, Task<DecodedMedia>> MediaInflight = new Dictionary<string, Task<DecodedMedia>>(StringComparer.Ordinal);
 
@@ -112,7 +115,7 @@ namespace OrtakChat {
     int outW = Math.Max(1, (int)Math.Round(canvasW * scale));
     int outH = Math.Max(1, (int)Math.Round(canvasH * scale));
 
-    int count = Math.Min(decoder.Frames.Count, 96);
+    int count = Math.Min(decoder.Frames.Count, 64);
     var frames = new BitmapSource[count];
     var delays = new int[count];
     BitmapSource prevCanvas = null;
@@ -145,7 +148,13 @@ namespace OrtakChat {
      else if (disposal != 3) prevCanvas = rtb;
     }
 
-    return new DecodedMedia { Frames = frames, DelaysMs = delays, Width = outW, Height = outH };
+    return new DecodedMedia {
+     Frames = frames,
+     DelaysMs = delays,
+     Width = outW,
+     Height = outH,
+     EstimatedBytes = (long)outW * outH * 4 * count
+    };
    }
   }
 
@@ -164,7 +173,8 @@ namespace OrtakChat {
      Frames = new[] { singleFrame },
      DelaysMs = new[] { 0 },
      Width = singleFrame.PixelWidth,
-     Height = singleFrame.PixelHeight
+     Height = singleFrame.PixelHeight,
+     EstimatedBytes = (long)singleFrame.PixelWidth * singleFrame.PixelHeight * 4
     };
    }
    var app = Application.Current;
@@ -240,12 +250,20 @@ namespace OrtakChat {
    lock (MediaLock) {
     MediaInflight.Remove(url);
     if (decoded != null) {
+     if (MediaCache.TryGetValue(url, out var existing)) {
+      MediaCacheBytes -= existing.EstimatedBytes;
+      MediaOrder.Remove(url);
+     }
      MediaCache[url] = decoded;
+     MediaCacheBytes += decoded.EstimatedBytes;
      MediaOrder.AddLast(url);
-     while (MediaOrder.Count > 30) {
+     while (MediaOrder.Count > 30 || MediaCacheBytes > MaxMediaCacheBytes) {
       var old = MediaOrder.First.Value;
       MediaOrder.RemoveFirst();
-      MediaCache.Remove(old);
+      if (MediaCache.TryGetValue(old, out var removed)) {
+       MediaCacheBytes -= removed.EstimatedBytes;
+       MediaCache.Remove(old);
+      }
      }
     } else {
      if (MediaMiss.Count > 100) MediaMiss.Clear();

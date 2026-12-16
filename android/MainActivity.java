@@ -36,12 +36,14 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b, TW_PURPLE=0xffb983ff;
+    private static final int[] THEME_BGS={PANEL,0xff251548,0xfffff8e9,0xff0c221b,0xffffdfed,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff};
     private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])");
     private static final Pattern APK_SHA_RX=Pattern.compile("([0-9a-fA-F]{64})\\s+\\S*OrtakChat-[^\\s]+-Android\\.apk");
     private static final String ACTION_INSTALL="app.ortakchat.mobile.INSTALL_STATUS";
     private static final String SITE="https://github.com/bylordwz/ortak-chat/releases/latest";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ArrayList<JSONObject> rows=new ArrayList<>();
+    private final ArrayList<JSONObject> pendingRows=new ArrayList<>();
     private final String[] styles={"Gece","Neon","Kâğıt","Terminal","Şeker","Sade","Kor","Buz","Retro","Altın","Orman","Gündüz"};
     private LinearLayout root,stream;
     private ScrollView scroll;
@@ -58,8 +60,8 @@ public final class MainActivity extends Activity {
     private LinearLayout content;
     private final Runnable retry=new Runnable(){public void run(){if(retryCode!=null&&link==null)join(retryCode);}};
     private final Runnable updates=new Runnable(){public void run(){checked=SystemClock.elapsedRealtime();checkRelease(false);ui.postDelayed(this,21600000);}};
-    private final Runnable expire=new Runnable(){public void run(){render();}};
-    private final Runnable refresh=()->{scheduled=false;if(active)render();};
+    private final Runnable expire=new Runnable(){public void run(){pruneExpiredCards();}};
+    private final Runnable refresh=()->{scheduled=false;if(active)appendPending();};
     private int px(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
     private GradientDrawable round(int color,int radius){
         GradientDrawable d=new GradientDrawable();d.setCornerRadius(px(radius));d.setColor(color);return d;
@@ -179,10 +181,11 @@ public final class MainActivity extends Activity {
             code.setText("");code.setHint("Bilgisayar bağlı");
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         }
-        if(t.equals("clear")||t.equals("reset")||t.equals("init"))rows.clear();
+        if(t.equals("clear")||t.equals("reset")||t.equals("init")){rows.clear();pendingRows.clear();}
         if(t.equals("rows")||t.equals("reset")||t.equals("init")){
             JSONArray list=obj.optJSONArray(t.equals("init")?"rows":"value");
             long localNow=System.currentTimeMillis();
+            boolean isBatch=t.equals("rows");
             if(list!=null)for(int i=0;i<list.length();i++){
                 JSONObject item=list.optJSONObject(i);
                 if(item!=null){
@@ -190,78 +193,144 @@ public final class MainActivity extends Activity {
                         try{item.put("_localTs",localNow);}catch(Exception ignored){}
                     }
                     rows.add(item);
+                    if(isBatch)pendingRows.add(item);
                 }
             }
         }
         while(rows.size()>50)rows.remove(0);
+        while(pendingRows.size()>50)pendingRows.remove(0);
         if(t.equals("rows")){
             if(active&&!scheduled){scheduled=true;ui.postDelayed(refresh,180);}
         }else if(!t.equals("style")&&active)render();
     }
-    private void render(){
-        ui.removeCallbacks(expire);ui.removeCallbacks(refresh);scheduled=false;
-        long now=System.currentTimeMillis(),next=Long.MAX_VALUE;
-        stream.removeAllViews();
-        stream.setGravity(rows.isEmpty()?Gravity.CENTER:Gravity.BOTTOM);
-        for(JSONObject row:rows){
-            String plat=row.optString("platform","lumni");
-            boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat),tw="twitch".equals(plat);
-            boolean gift="gift".equals(row.optString("kind"));
-            String rawText=row.optString("text");
-            if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt)||(source==5&&!tw)||(source==6&&!MENTION_RX.matcher(rawText).find())||(source==7&&!gift))continue;
-            if("test".equals(row.optString("kind"))){
-                long baseTs=row.has("_localTs")?row.optLong("_localTs"):row.optLong("ts");
-                long rest=baseTs+8000-now;if(rest<=0)continue;next=Math.min(next,rest);
+    private boolean matchesFilter(JSONObject row){
+        String plat=row.optString("platform","lumni");
+        boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat),tw="twitch".equals(plat);
+        boolean gift="gift".equals(row.optString("kind"));
+        if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt)||(source==5&&!tw)||(source==7&&!gift))return false;
+        return source!=6||MENTION_RX.matcher(row.optString("text")).find();
+    }
+    private long testRemainingMs(JSONObject row,long now){
+        if(!"test".equals(row.optString("kind")))return Long.MAX_VALUE;
+        long baseTs=row.has("_localTs")?row.optLong("_localTs"):row.optLong("ts");
+        return baseTs+8000-now;
+    }
+    private LinearLayout buildCard(JSONObject row){
+        String plat=row.optString("platform","lumni");
+        boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat),tw="twitch".equals(plat);
+        boolean gift="gift".equals(row.optString("kind"));
+        String rawText=row.optString("text");
+        int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:LILAC);
+        int bg=selected==4?(tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:tw?0xffede4ff:0xffffdfed):THEME_BGS[selected];
+        boolean light=selected==2||selected==4||selected==11;
+        LinearLayout card=layout(false);
+        card.setTag(row);
+        card.setBackground(round(bg,selected==3||selected==8?3:13));card.setPadding(px(13),px(9),px(13),px(10));
+        String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":tw?"Twitch":"Lumni";
+        String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
+        int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:tw?0xff5b21b6:0xff783683;
+        int ownerColor=light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:MINT):selected==6&&!gift&&!tt&&!kk&&!yt&&!tw?0xffffb085:selected==9&&!gift&&!tt&&!kk&&!yt&&!tw?0xfff3d078:accent;
+        card.addView(label(prefix+"  ·  "+badge+row.optString("user"),14,ownerColor,true));
+        SpannableStringBuilder sb=new SpannableStringBuilder();
+        JSONArray tags=row.optJSONArray("tags");
+        int orangeFg=light?0xffc94a00:0xffffa94d;
+        int orangeBg=light?0x33ff8c00:0x38ff922b;
+        if(tags!=null)for(int ti=0;ti<tags.length();ti++){
+            String tg=tags.optString(ti,"").trim();
+            if(!tg.isEmpty()){
+                int s=sb.length();
+                sb.append(" ").append(tg).append(" ");
+                sb.setSpan(new ForegroundColorSpan(orangeFg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new BackgroundColorSpan(orangeBg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new StyleSpan(Typeface.BOLD),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.append(" ");
             }
-            int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:LILAC);
-            int sekerBg=tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:tw?0xffede4ff:0xffffdfed;
-            int bg=new int[]{PANEL,0xff251548,0xfffff8e9,0xff0c221b,sekerBg,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff}[selected];
-            boolean light=selected==2||selected==4||selected==11;
-            LinearLayout card=layout(false);
-            card.setBackground(round(bg,selected==3||selected==8?3:13));card.setPadding(px(13),px(9),px(13),px(10));
-            String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":tw?"Twitch":"Lumni";
-            String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
-            int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:tw?0xff5b21b6:0xff783683;
-            int ownerColor=light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:MINT):selected==6&&!gift&&!tt&&!kk&&!yt&&!tw?0xffffb085:selected==9&&!gift&&!tt&&!kk&&!yt&&!tw?0xfff3d078:accent;
-            TextView owner=label(prefix+"  ·  "+badge+row.optString("user"),14,ownerColor,true);
-            card.addView(owner);
-            SpannableStringBuilder sb=new SpannableStringBuilder();
-            JSONArray tags=row.optJSONArray("tags");
-            int orangeFg=light?0xffc94a00:0xffffa94d;
-            int orangeBg=light?0x33ff8c00:0x38ff922b;
-            if(tags!=null)for(int ti=0;ti<tags.length();ti++){
-                String tg=tags.optString(ti,"").trim();
-                if(!tg.isEmpty()){
-                    int s=sb.length();
-                    sb.append(" ").append(tg).append(" ");
-                    sb.setSpan(new ForegroundColorSpan(orangeFg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    sb.setSpan(new BackgroundColorSpan(orangeBg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    sb.setSpan(new StyleSpan(Typeface.BOLD),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                    sb.append(" ");
-                }
+        }
+        int textStart=sb.length();
+        sb.append(rawText);
+        Matcher matcher=MENTION_RX.matcher(rawText);
+        while(matcher.find()){
+            int ms=textStart+matcher.start(2), me=textStart+matcher.end(2);
+            sb.setSpan(new ForegroundColorSpan(orangeFg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new BackgroundColorSpan(orangeBg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            sb.setSpan(new StyleSpan(Typeface.BOLD),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+        }
+        TextView body=label("",17,light?BG:INK,false);
+        body.setText(sb);
+        if(selected==3)body.setTypeface(Typeface.MONOSPACE);
+        card.addView(body);
+        return card;
+    }
+    private LinearLayout.LayoutParams cardParams(){
+        LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(-1,-2);
+        lp.bottomMargin=px(7);
+        return lp;
+    }
+    private void showEmptyState(){
+        stream.setGravity(Gravity.CENTER);
+        TextView t=label(online?"Yeni mesajları bekliyorum":"Bilgisayarını bağla",21,MINT,true);
+        t.setGravity(Gravity.CENTER);stream.addView(t);gap(stream,10);
+        TextView help=label(online?"PC’de yayın odanı veya TikTok, Kick, YouTube, Twitch kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nLumni, TikTok, Kick, YouTube ve Twitch mesajları bilgisayardan gelir. Kodunu paylaşma.",15,MUTE,false);
+        help.setGravity(Gravity.CENTER);help.setPadding(px(12),0,px(12),0);stream.addView(help);
+    }
+    private void scheduleTestExpiry(long now){
+        ui.removeCallbacks(expire);
+        long next=Long.MAX_VALUE;
+        for(int i=0;i<stream.getChildCount();i++){
+            Object tag=stream.getChildAt(i).getTag();
+            if(tag instanceof JSONObject){
+                long rest=testRemainingMs((JSONObject)tag,now);
+                if(rest>0&&rest<next)next=rest;
             }
-            int textStart=sb.length();
-            sb.append(rawText);
-            Matcher matcher=MENTION_RX.matcher(rawText);
-            while(matcher.find()){
-                int ms=textStart+matcher.start(2), me=textStart+matcher.end(2);
-                sb.setSpan(new ForegroundColorSpan(orangeFg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.setSpan(new BackgroundColorSpan(orangeBg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-                sb.setSpan(new StyleSpan(Typeface.BOLD),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
-            }
-            TextView body=label("",17,light?BG:INK,false);
-            body.setText(sb);
-            if(selected==3)body.setTypeface(Typeface.MONOSPACE);
-            card.addView(body);stream.addView(card);gap(stream,7);
         }
         if(next!=Long.MAX_VALUE)ui.postDelayed(expire,next+15);
-        if(stream.getChildCount()==0){
-            stream.setGravity(Gravity.CENTER);
-            TextView t=label(online?"Yeni mesajları bekliyorum":"Bilgisayarını bağla",21,MINT,true);
-            t.setGravity(Gravity.CENTER);stream.addView(t);gap(stream,10);
-            TextView help=label(online?"PC’de yayın odanı veya TikTok, Kick, YouTube, Twitch kanalını aç.":"Bilgisayarda Ortak Chat → Telefon → Kod oluştur yolunu izle. İki cihaz aynı özel ağda olmalı.\n\nLumni, TikTok, Kick, YouTube ve Twitch mesajları bilgisayardan gelir. Kodunu paylaşma.",15,MUTE,false);
-            help.setGravity(Gravity.CENTER);help.setPadding(px(12),0,px(12),0);stream.addView(help);
+    }
+    private void pruneExpiredCards(){
+        long now=System.currentTimeMillis();
+        for(int i=stream.getChildCount()-1;i>=0;i--){
+            Object tag=stream.getChildAt(i).getTag();
+            if(tag instanceof JSONObject&&testRemainingMs((JSONObject)tag,now)<=0)stream.removeViewAt(i);
         }
+        if(stream.getChildCount()==0)showEmptyState();
+        scheduleTestExpiry(now);
+    }
+    private void appendPending(){
+        if(pendingRows.isEmpty())return;
+        ArrayList<JSONObject> batch=new ArrayList<>(pendingRows);
+        pendingRows.clear();
+        long now=System.currentTimeMillis();
+        boolean wasAtBottom=stream.getHeight()<=scroll.getHeight()||scroll.getScrollY()+scroll.getHeight()>=stream.getHeight()-px(72);
+        if(stream.getChildCount()>0&&!(stream.getChildAt(0).getTag() instanceof JSONObject)){
+            stream.removeAllViews();stream.setGravity(Gravity.BOTTOM);
+        }
+        for(int i=stream.getChildCount()-1;i>=0;i--){
+            Object tag=stream.getChildAt(i).getTag();
+            if(tag instanceof JSONObject&&testRemainingMs((JSONObject)tag,now)<=0)stream.removeViewAt(i);
+        }
+        LinearLayout.LayoutParams lp=cardParams();
+        boolean added=false;
+        for(JSONObject row:batch){
+            if(!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
+            stream.addView(buildCard(row),lp);
+            added=true;
+        }
+        while(stream.getChildCount()>50)stream.removeViewAt(0);
+        if(stream.getChildCount()==0)showEmptyState();
+        scheduleTestExpiry(now);
+        if(added&&wasAtBottom)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    private void render(){
+        ui.removeCallbacks(expire);ui.removeCallbacks(refresh);scheduled=false;pendingRows.clear();
+        long now=System.currentTimeMillis();
+        stream.removeAllViews();
+        stream.setGravity(Gravity.BOTTOM);
+        LinearLayout.LayoutParams lp=cardParams();
+        for(JSONObject row:rows){
+            if(!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
+            stream.addView(buildCard(row),lp);
+        }
+        if(stream.getChildCount()==0)showEmptyState();
+        else scheduleTestExpiry(now);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
     private void startQrScan(){

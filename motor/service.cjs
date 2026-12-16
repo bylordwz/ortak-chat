@@ -69,6 +69,15 @@ function clean(raw) {
 }
 let settings = {...defaults, panel:{...panelDefaults}};
 try { settings = clean(JSON.parse(fs.readFileSync(file,'utf8'))); } catch {}
+let cachedFilters = { words: [], users: new Set() };
+function rebuildFilters() {
+  cachedFilters = {
+    words: settings.blockedWords.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,40),
+    users: new Set(settings.blockedUsers.split(',').map(s=>s.trim().toLowerCase().replace(/^@/,'')).filter(Boolean).slice(0,40))
+  };
+}
+rebuildFilters();
+const staticCache = new Map();
 let history = [], pending = [], batchTimer = null;
 let highlighted = null;
 const poll = { active: false, question: '', options: [], counts: [], voters: new Set() };
@@ -97,19 +106,14 @@ function send(res, packet) {
 let mobile;
 function broadcast(event, studioOnly=false) {
   if(mobile&&!studioOnly)mobile.publish(event);
-  native(event);
   const data=JSON.stringify(event);
+  process.stdout.write(data+'\n');
   for(const [res,mode] of clients) if(!studioOnly || mode==='studio') send(res,data);
 }
 function status() {broadcast({type:'status',value:state()},true);}
 function presentation() {
   const {tiktok,kick,youtube,twitch,panel,blockedWords,blockedUsers,...style}=settings;
   return style;
-}
-function filterLists() {
-  const words = settings.blockedWords.split(',').map(s=>s.trim().toLowerCase()).filter(Boolean).slice(0,40);
-  const users = new Set(settings.blockedUsers.split(',').map(s=>s.trim().toLowerCase().replace(/^@/,'')).filter(Boolean).slice(0,40));
-  return { words, users };
 }
 function emitConfig() {
   broadcast({type:'style',value:presentation()});
@@ -122,7 +126,8 @@ function flush() {
   if(!pending.length) return;
   const rows=pending;
   pending=[];
-  history=history.concat(rows).slice(-50);
+  history.push(...rows);
+  if(history.length>50) history.splice(0,history.length-50);
   broadcast({type:'rows',value:rows});
 }
 const text=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/g,' ').trim().slice(0,n):'';
@@ -221,7 +226,7 @@ function push(data) {
   if(!message && !media && !mediaPending && !emotes.length) return;
   const user=text(data.user,50)||'İzleyici';
   if(data.kind!=='test'){
-    const {words,users}=filterLists();
+    const {words,users}=cachedFilters;
     if(users.has(user.toLowerCase().replace(/^@/,''))) return;
     if(message && words.length){
       const low=message.toLowerCase();
@@ -345,6 +350,7 @@ function update(raw) {
   const ytChanged = next.youtube.join(',')!==settings.youtube.join(',');
   const twChanged = next.twitch.join(',')!==settings.twitch.join(',');
   settings=next;
+  rebuildFilters();
   if (ttChanged || kkChanged || ytChanged || twChanged) {
     const drop = new Set();
     if (ttChanged) drop.add('tiktok');
@@ -384,9 +390,14 @@ const server=http.createServer(async(req,res)=>{
   if (req.method==='GET' && Object.hasOwn(assets,p)) {
     const name=assets[p];
     try {
-      const contents=fs.readFileSync(path.join(root,name));
-      res.writeHead(200,{'Content-Type':types[name.split('.').pop()]+'; charset=utf-8'});
-      res.end(contents);
+      let cached=staticCache.get(name);
+      if(!cached){
+        const buf=fs.readFileSync(path.join(root,name));
+        cached={type:types[name.split('.').pop()]+'; charset=utf-8', buf};
+        staticCache.set(name, cached);
+      }
+      res.writeHead(200,{'Content-Type':cached.type,'Content-Length':cached.buf.length});
+      res.end(cached.buf);
     } catch {fail(500);}
     return;
   }
