@@ -1,6 +1,6 @@
 # Ortak Chat
 
-Lumni, TikTok, Kick ve YouTube yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için altı tema sunar.
+Lumni, TikTok, Kick ve YouTube yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için on iki tema şablonu sunar.
 
 ![Ortak Chat yayın stüdyosu ve tema seçenekleri](docs/onizleme.png)
 
@@ -8,7 +8,7 @@ Lumni, TikTok, Kick ve YouTube yayınlarındaki sohbeti tek bir Windows penceres
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.3.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+1. GitHub Releases bölümündeki **OrtakChat-2.4.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick ve YouTube için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -26,7 +26,7 @@ Windows 10 veya 11 x64, .NET Framework 4.7.2 veya üstü ve Lumni/Kick için Edg
 
 ## Pencere ve yayın görünümü
 
-**Boyut** masaüstü penceresini boyutlandırır. **Panel** düğmesi veya stüdyodaki **Okuma paneli** sekmesi, yayıncının kendi okuduğu masaüstü penceresinin temasını, yazı tipini (font), boyutunu, kart/pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı, saat gösterimini ve kaynak filtresini OBS’den tamamen bağımsız ayarlamanı sağlar. Lumni, TikTok, Kick ve YouTube profil fotoğrafları, Lumni sohbet GIF/resimleri, TikTok sticker/emote görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker görselleri hem OBS kaynağında hem masaüstü okuma panelinde desteklenir. **OBS ve tema** içindeki genişlik ve yükseklik alanları OBS sohbet alanını belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü veya yazı tipi vermek için `http://localhost:4850/obs?width=380&height=650&font=consolas` kullanabilirsin.
+**Boyut** masaüstü penceresini boyutlandırır. **Panel** düğmesi veya stüdyodaki **Okuma paneli** sekmesi, yayıncının kendi okuduğu masaüstü penceresinin temasını, yazı tipini (font), boyutunu, kart/pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı, saat gösterimini ve kaynak filtresini OBS’den tamamen bağımsız ayarlamanı sağlar. Sohbet içindeki `@etiket` bahsetmeleri ve özel kullanıcı etiketleri hem OBS’de, hem masaüstü okuma panelinde, hem de Android uygulamasında turuncu olarak vurgulanır. Lumni, TikTok, Kick ve YouTube profil fotoğrafları, Lumni sohbet GIF/resimleri, TikTok sticker/emote görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker görselleri desteklenir. **OBS ve tema** içindeki genişlik ve yükseklik alanları OBS sohbet alanını belirler. Aynı değerleri OBS tarayıcı kaynağına da gir. Bir kaynağa özel ölçü veya yazı tipi vermek için `http://localhost:4850/obs?width=380&height=650&font=consolas` kullanabilirsin.
 
 Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama içindeki stüdyo, telefon ayarları ve Lumni odası için otomatik açılır. OBS tarayıcı kaynağında sohbet görünür. Yakalama yöntemleri değişebilir. Yayından önce kısa bir test kaydı al. Harici tarayıcı sekmeleri ve sistem iletişim kutuları kapsam dışındadır.
 
@@ -34,7 +34,7 @@ Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama 
 
 ## Android 8 ve üzeri
 
-1. **OrtakChat-2.3.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
+1. **OrtakChat-2.4.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
 2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → Kod oluştur** yolunu izle.
 3. Kodu telefona girip **Bağlan** düğmesine bas. Temayı ve kanalı telefonda ayrıca seçebilirsin.
 4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.
@@ -47,7 +47,7 @@ Telefon aktarımı varsayılan olarak kapalıdır. Yalnızca açıldığında se
 
 ## Güncellemeler
 
-Uygulama açılışta ve kullanım sırasında altı saatte bir GitHub Releases üzerinden yeni kararlı sürümü denetler. Sürüm denetiminde sohbet veya hesap adları gönderilmez. GitHub, istek yapan cihazın internet IP’sini görür. Güncelleme bulunursa **Güncelle** ile resmî sayfayı aç. Kurulum kullanıcı onayıyla yapılır. Windows’ta yeni ZIP’i ayrı klasöre çıkar. Android’de aynı imzayla yayımlanan yeni APK’yı kur.
+Uygulama açılışta ve kullanım sırasında altı saatte bir GitHub Releases üzerinden yeni kararlı sürümü denetler. Sürüm denetiminde sohbet veya hesap adları gönderilmez. GitHub, istek yapan cihazın internet IP’sini görür. Windows uygulamasındaki **Güncellemeyi denetle** düğmesine bastığında yeni sürüm varsa ZIP paketini indirir, doğrular, dosyaları günceller ve uygulamayı otomatik olarak yeniden başlatır (ayarların korunur). Android’de **Güncelle** ile yeni APK’yı indirebilirsin.
 
 ## Yerel veriler
 
@@ -82,7 +82,7 @@ npm.cmd ci --prefix motor --ignore-scripts
 npm.cmd test --prefix motor
 ```
 
-Testler sentetik mesajlarla altı temayı, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
+Testler sentetik mesajlarla on iki temayı, turuncu `@etiket` vurgusunu, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
 
 ## Android derlemesi
 

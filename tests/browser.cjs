@@ -51,11 +51,12 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  command({type:'room',value:'live'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Odada · Canlı');
  command({type:'room',value:'off'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Kapalı');
  await page.click('#close');
- assert.equal(await page.locator('.theme').count(),6);
+ assert.equal(await page.locator('.theme').count(),12);
  const style=async patch=>page.evaluate(body=>fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok),patch);
+ await style({duration:0});
  inject(testRows);inject(testRows);await obs.waitForSelector('.gift');
  assert.equal(await obs.locator('.row').count(),3);assert((await obs.locator('body').innerText()).includes('İyi yayınlar! 🎉'));
- for(const key of ['neon','kagit','terminal','seker','sade','gece']){
+ for(const key of ['neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','gece']){
    await page.click('.theme.'+key);
    await obs.waitForSelector('.stream[data-theme="'+key+'"]');
    assert.equal(await obs.locator('.row').count(),3);
@@ -102,9 +103,15 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  await page.fill('#kickUsers','');await page.fill('#ytUsers','http://example.com/nope');await page.click('#connect button');assert((await page.locator('#warn').innerText()).length);
  await page.fill('#ytUsers','');await page.click('#connect button');
  await page.click('#gifts');await obs.waitForSelector('.gift',{state:'detached'});assert.equal(await obs.locator('.row').count(),2);
- command({type:'kick',rows:[{id:'kk-1',user:'Kicker',text:'Kick selam!',kind:'chat',level:30,mod:true}]});
+ command({type:'kick',rows:[{id:'kk-1',user:'Kicker',text:'@Yayıncı Kick selam!',tags:['VIP'],kind:'chat',level:30,mod:true}]});
  command({type:'youtube',rows:[{id:'yt-1',user:'YouTuber',text:'YouTube selam!',kind:'chat'}]});
  await obs.waitForSelector('.kk');await obs.waitForSelector('.yt');
+ await obs.waitForSelector('.row.kk .mention');
+ await obs.waitForSelector('.row.kk .tag');
+ assert.equal(await obs.locator('.row.kk .mention').innerText(),'@Yayıncı');
+ assert.equal(await obs.locator('.row.kk .tag').innerText(),'VIP');
+ const mentionColor=await obs.locator('.row.kk .mention').evaluate(n=>getComputedStyle(n).color);
+ assert(mentionColor==='rgb(255, 169, 77)'||mentionColor==='rgb(201, 74, 0)','orange mention color: '+mentionColor);
  await page.selectOption('#source','kick');await obs.waitForFunction(()=>document.querySelectorAll('.row').length===1&&Boolean(document.querySelector('.row.kk')));
  await page.selectOption('#source','youtube');await obs.waitForFunction(()=>document.querySelectorAll('.row').length===1&&Boolean(document.querySelector('.row.yt')));
  await page.selectOption('#source','tiktok');await obs.waitForSelector('.row',{state:'detached'});
@@ -151,6 +158,6 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  assert.equal(await page.locator('#bold').isChecked(),true);
  assert.equal(await page.locator('#timestamps').isChecked(),true);
  const out=await obs.locator('body').innerText();assert(!out.includes('Satır'));
- console.log('OK. 6 themes / blank transparent source / 2000 rows / filtering / expiry / dedup / clear / reconnect / persistence. Errors:',errors);
+  console.log('OK. 12 themes / orange mentions & tags / blank transparent source / 2000 rows / filtering / expiry / dedup / clear / reconnect / persistence. Errors:',errors);
  assert.equal(errors.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();await stop();});

@@ -54,16 +54,25 @@ namespace OrtakChat {
     return SlugRx.IsMatch(s) ? s : "";
   }
 
-  static void ReadIdentity(Dictionary<string, object> sender, out bool mod, out int level) {
+  static void ReadIdentity(Dictionary<string, object> sender, out bool mod, out int level, out string[] tags) {
     mod = false;
     level = 0;
+    var tagList = new List<string>();
+    tags = new string[0];
     if (sender == null || !sender.TryGetValue("identity", out var idObj) || !(idObj is Dictionary<string, object> id)) return;
+
+    void ConsiderTag(string key) {
+      if (tagList.Count >= 3) return;
+      string label = key == "vip" ? "VIP" : key == "og" ? "OG" : key == "founder" ? "KURUCU" : "";
+      if (label.Length > 0 && !tagList.Contains(label)) tagList.Add(label);
+    }
 
     if (id.TryGetValue("badges", out var bObj) && bObj is IList badges) {
       foreach (var item in badges) {
         if (!(item is Dictionary<string, object> b)) continue;
         var t = Value(b, "type").ToLowerInvariant();
         if (t == "moderator" || t == "broadcaster" || t == "staff") mod = true;
+        else ConsiderTag(t);
       }
     }
 
@@ -72,13 +81,16 @@ namespace OrtakChat {
         if (!(item is Dictionary<string, object> b)) continue;
         var name = Value(b, "name").ToLowerInvariant();
         if (name == "moderator" || name == "broadcaster" || name == "staff") mod = true;
-        if (name == "level" && b.TryGetValue("metadata", out var mObj) && mObj is Dictionary<string, object> meta) {
+        else if (name == "level" && b.TryGetValue("metadata", out var mObj) && mObj is Dictionary<string, object> meta) {
           if (int.TryParse(Value(meta, "level"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var lv) && lv > level) {
             level = lv;
           }
+        } else {
+          ConsiderTag(name);
         }
       }
     }
+    tags = tagList.ToArray();
   }
 
   static Dictionary<string, object> ParsePayloadData(object rawData, JavaScriptSerializer js) {
@@ -142,9 +154,19 @@ namespace OrtakChat {
           mediaKind = "gif";
         }
         var cleanText = SpaceRx.Replace(EmoteRx.Replace(content, " "), " ").Trim();
+        if (data.TryGetValue("metadata", out var metaObj) && metaObj is Dictionary<string, object> meta &&
+            meta.TryGetValue("original_sender", out var osObj) && osObj is Dictionary<string, object> origSender) {
+          var origName = Value(origSender, "username");
+          if (origName.Length > 0) {
+            var origHandle = origName.Trim().TrimStart('@').Replace(' ', '_');
+            if (origHandle.Length > 0 && cleanText.IndexOf("@" + origHandle, StringComparison.OrdinalIgnoreCase) < 0) {
+              cleanText = "@" + origHandle + (cleanText.Length > 0 ? " " + cleanText : "");
+            }
+          }
+        }
         if (cleanText.Length == 0 && media.Length == 0) continue;
 
-        ReadIdentity(sender, out var mod, out var level);
+        ReadIdentity(sender, out var mod, out var level, out var tags);
 
         var avatar = SafeHttps(Value(sender, "profile_pic"));
         if (avatar.Length == 0) avatar = SafeHttps(Value(sender, "profilepic"));
@@ -162,6 +184,7 @@ namespace OrtakChat {
           text = Limit(cleanText, 500),
           level,
           mod,
+          tags,
           avatar,
           media,
           mediaKind,

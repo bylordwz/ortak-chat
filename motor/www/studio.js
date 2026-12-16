@@ -1,14 +1,14 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade'};
+const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz'};
 const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,source:'all'};
 const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[
-  ['lumni','Eylül','Bugün hangi haritadayız?',12],
-  ['tiktok','Can','Son tur bayağı iyiydi 🔥',0],
-  ['kick','Deniz','Herkese iyi yayınlar!',21,true],
-  ['youtube','Mavi','Bir el daha oynayalım mı? 👀',0]
-].map(([platform,user,text,level,mod])=>({platform,user,text,level,mod,kind:'chat',demo:true}));
+  ['lumni','Eylül','@Deniz bugün hangi haritadayız?',12,false],
+  ['tiktok','Can','Son tur bayağı iyiydi 🔥',0,false],
+  ['kick','Deniz','@Eylül herkese iyi yayınlar!',21,true,['VIP']],
+  ['youtube','Mavi','Bir el daha oynayalım mı? 👀',0,false]
+].map(([platform,user,text,level,mod,tags])=>({platform,user,text,level,mod,tags:tags||[],kind:'chat',demo:true}));
 const ranges=['size','opacity','limit','duration','bgOpacity'];
 const checks=['avatar','media','badges','gifts','motion','bold','timestamps'];
 let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[]},connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;

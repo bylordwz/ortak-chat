@@ -107,6 +107,16 @@ namespace OrtakChat {
 
         if (type == "" || type == "message" || type == "chat") {
           text = Value(d, "content");
+          var replyTo = Value(d, "reply_to_name");
+          if (replyTo.Length == 0) replyTo = Value(d, "yanit_isim");
+          if (replyTo.Length == 0) replyTo = Value(d, "reply_user");
+          if (replyTo.Length == 0) replyTo = Value(d, "mention");
+          if (replyTo.Length > 0) {
+            var handle = replyTo.Trim().TrimStart('@').Replace(' ', '_');
+            if (handle.Length > 0 && text.IndexOf("@" + handle, StringComparison.OrdinalIgnoreCase) < 0) {
+              text = "@" + handle + (string.IsNullOrWhiteSpace(text) ? "" : " " + text);
+            }
+          }
           if (mediaId.Length > 0 && IsVisualMediaType(mediaTur, out var mk)) {
             mediaKind = mk;
             mediaPending = true;
@@ -152,9 +162,20 @@ namespace OrtakChat {
           id = ca.Length > 0 ? ca + "-" + name + "-" + (mediaId.Length > 0 ? mediaId : text) : ("lm-" + Guid.NewGuid().ToString("N"));
         }
         var safeId = Limit(id, 256);
+        var tags = new List<string>();
+        var customTag = Value(d, "etiket");
+        if (customTag.Length == 0) customTag = Value(d, "tag");
+        if (customTag.Length == 0) customTag = Value(d, "unvan");
+        if (customTag.Length > 0) tags.Add(Limit(customTag.Trim(), 20));
+        if (d.TryGetValue("etiketler", out var etObj) && etObj is IList etList) {
+          foreach (var item in etList) {
+            if (item is string ts && !string.IsNullOrWhiteSpace(ts) && tags.Count < 3) tags.Add(Limit(ts.Trim(), 20));
+          }
+        }
         output.Add(new {
           kind, id = safeId, text = Limit(text, 500), user = Limit(name, 50), level,
           avatar = Limit(avatar, 1499), mod = role == "5" || role == "10",
+          tags = tags.ToArray(),
           media = "", mediaKind, mediaPending
         });
         if (mediaPending && jobs != null && mediaId.Length > 0) {

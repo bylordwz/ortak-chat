@@ -15,7 +15,7 @@ const mediaToken = crypto.randomBytes(16).toString('hex');
 const platforms = ['lumni','tiktok','kick','youtube'];
 const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, source:'all', tiktok:[], kick:[], youtube:[]};
 const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
-const themes = ['gece','neon','kagit','terminal','seker','sade'];
+const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
 const options = {theme:themes, font:fonts, source:['all',...platforms]};
 const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
@@ -171,8 +171,9 @@ function push(data) {
   if(seen.size>1200) seen.delete(seen.values().next().value);
   let avatar='';
   if(typeof data.avatar==='string' && data.avatar.length<1500 && /^https:\/\//i.test(data.avatar)) avatar=data.avatar;
+  const tags=Array.isArray(data.tags)?data.tags.map(t=>text(t,20)).filter(Boolean).slice(0,3):[];
   const row={id:rawId,platform:data.platform,kind:data.kind,user:text(data.user,50)||'İzleyici',text:message,
-    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,avatar,
+    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,tags,avatar,
     media,mediaKind,mediaPending,ts:Date.now()};
   pending.push(row);
   if (pending.length>50) pending.shift();

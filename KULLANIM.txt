@@ -1,4 +1,4 @@
-ORTAK CHAT 2.3.0  |  Windows x64
+ORTAK CHAT 2.4.0  |  Windows x64
 Lumni, TikTok, Kick ve YouTube sohbetini tek pencerede izle, OBS'ye şeffaf olarak ekle.
 
 İLK AÇILIŞ
@@ -42,7 +42,7 @@ Yalnız YouTube       http://localhost:4850/obs?source=youtube
 Neon Lumni           http://localhost:4850/obs?source=lumni&theme=neon
 Sade TikTok          http://localhost:4850/obs?source=tiktok&theme=sade
 
-Tema kodları        gece, neon, kagit, terminal, seker, sade
+Tema kodları        gece, neon, kagit, terminal, seker, sade, kor, buz, retro, altin, orman, gunduz
 Stüdyo              http://localhost:4850/
 
 BOYUT VE EKRAN YAKALAMA
@@ -51,9 +51,10 @@ Ana penceredeki Panel düğmesi (veya stüdyodaki Okuma paneli sekmesi) ile
 yayıncının okuduğu pencerenin temasını, yazı tipini, boyutunu, mesaj ve
 pencere opaklığını, profil fotoğraflarını, GIF/resimleri, kalın yazıyı,
 saat gösterimini ve platform filtresini OBS yayınından bağımsız ayarlayabilirsin.
-Lumni, TikTok, Kick ve YouTube profil fotoğrafları, Lumni sohbet GIF/fotoğrafları,
-TikTok emote/sticker görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker
-görselleri hem OBS'de hem okuma panelinde görüntülenir. Boyut
+Lumni, TikTok, Kick ve YouTube profil fotoğrafları, turuncu @etiket bahsetmeleri
+ve kullanıcı etiketleri, Lumni sohbet GIF/fotoğrafları, TikTok emote/sticker
+görselleri, Kick ifadeleri ve YouTube özel emojileri/Super Sticker görselleri
+hem OBS'de hem okuma panelinde görüntülenir. Boyut
 düğmesi pencerenin genişliğini ve yüksekliğini ayarlar. Sağ alt köşesinden de
 sürükleyebilirsin. OBS sohbet alanı için OBS ve tema bölümündeki Genişlik ve
 Yükseklik kutularını kullan. Aynı değerleri OBS Tarayıcı özelliğine de gir.
@@ -91,9 +92,10 @@ GÜNCELLEME
 Windows ve Android sürümü açılışta ve kullanım sırasında altı saatte bir
 GitHub Releases üzerinden yeni kararlı sürüm arar. Sürüm denetimi internet
 gerektirir. GitHub bağlantı IP’sini görür. Sohbet veya ayar gönderilmez.
-Güncelle düğmesiyle resmî sayfaya git. Windows'ta uygulamayı kapatıp
-yeni ZIP'i ayrı bir klasöre çıkar. Android'de yeni APK'yı aynı uygulamanın
-üzerine kur. Paketler kendiliğinden kurulmaz.
+Windows uygulamasında bulunan Güncellemeyi denetle düğmesine bastığında yeni bir
+sürüm varsa Windows paketini indirir, doğrular, dosyaları kendi günceller ve
+uygulamayı otomatik olarak yeniden başlatır (ayarların korunur). Android'de aynı
+imzalı APK dosyasını sürüm sayfasından indirip kurabilirsin.
 
 KULLANIM İPUÇLARI
 

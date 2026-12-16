@@ -18,6 +18,19 @@
  };
  const clsMap={lumni:'lm',tiktok:'tt',kick:'kk',youtube:'yt'};
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n};
+ const mentionRx=/(^|[\s(\["',:;])(@[a-zA-Z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)/g;
+ function appendTaggedText(container,str){
+  let last=0,m;
+  mentionRx.lastIndex=0;
+  while((m=mentionRx.exec(str))!==null){
+   const before=str.slice(last,m.index)+m[1];
+   if(before)container.append(document.createTextNode(before));
+   container.append(el('span','mention',m[2]));
+   last=m.index+m[0].length;
+  }
+  const tail=str.slice(last);
+  if(tail)container.append(document.createTextNode(tail));
+ }
  const safeMedia=u=>typeof u==='string'&&u.length<1500&&(/^https:\/\//i.test(u)||/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u))?u:'';
  function mediaNode(m,onLoad){
   const url=safeMedia(m.media);
@@ -56,6 +69,7 @@
   const mark=document.createElementNS(logo.namespaceURI,'path');
   mark.setAttribute('fill','currentColor');mark.setAttribute('fill-rule','evenodd');mark.setAttribute('d',icons[m.platform]||icons.lumni);logo.append(mark);
   by.append(logo,el('bdi','name',m.user));
+  if(c.badges && Array.isArray(m.tags))for(const t of m.tags)if(t)by.append(el('span','tag',t));
   if(c.badges && m.level>0)by.append(el('span','label','★ '+m.level));
   if(c.badges && m.mod)by.append(el('span','label','MOD'));
   if(c.timestamps){
@@ -64,7 +78,7 @@
   }
   body.append(by);
   if(m.text){
-    const text=el('div','comment',m.text);text.dir='auto';body.append(text);
+    const text=el('div','comment');text.dir='auto';appendTaggedText(text,m.text);body.append(text);
   }
   if(c.media!==false){
     const mn=mediaNode(m,onMediaLoad);
@@ -163,7 +177,7 @@
  const query=new URLSearchParams(location.search);
  function style(c){
    if(['lumni','tiktok','kick','youtube','all'].includes(query.get('source')))c.source=query.get('source');
-   if(['gece','neon','kagit','terminal','seker','sade'].includes(query.get('theme')))c.theme=query.get('theme');
+   if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'].includes(query.get('theme')))c.theme=query.get('theme');
    if(Object.hasOwn(fontStacks,query.get('font')))c.font=query.get('font');
    const box=document.getElementById('stream');
    for(const [key,min,max] of [['width',160,3840],['height',80,2160]]){

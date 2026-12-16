@@ -92,7 +92,16 @@ function init(push,report) {
       }
       conn.on('chat',d=>{
         const em=pickEmoteMedia(d);
-        publish(d,'chat',d.comment||'', '', em);
+        let msgText=String(d.comment||'').trim();
+        const at=d?.atUser;
+        const atRaw=(at?.uniqueId||at?.displayId||at?.nickname||'').trim();
+        if(atRaw){
+          const atHandle=atRaw.replace(/^@/,'').replace(/\s+/g,'_');
+          if(atHandle && !msgText.toLowerCase().includes('@'+atHandle.toLowerCase())){
+            msgText='@'+atHandle+(msgText?' '+msgText:'');
+          }
+        }
+        publish(d,'chat',msgText,'',em);
       });
       conn.on('emote',d=>{
         const em=pickEmoteMedia(d);

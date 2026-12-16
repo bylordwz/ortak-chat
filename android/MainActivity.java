@@ -7,6 +7,9 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.text.*;
+import android.text.style.BackgroundColorSpan;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
@@ -14,14 +17,16 @@ import android.widget.*;
 import java.io.*;
 import java.net.*;
 import java.util.*;
+import java.util.regex.*;
 import org.json.*;
 
 public final class MainActivity extends Activity {
     private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b;
+    private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)");
     private static final String SITE="https://github.com/bylordwz/ortak-chat/releases/latest";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ArrayList<JSONObject> rows=new ArrayList<>();
-    private final String[] styles={"Gece","Neon","Kâğıt","Terminal","Şeker","Sade"};
+    private final String[] styles={"Gece","Neon","Kâğıt","Terminal","Şeker","Sade","Kor","Buz","Retro","Altın","Orman","Gündüz"};
     private LinearLayout root,stream;
     private ScrollView scroll;
     private TextView status;
@@ -73,7 +78,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.3.0";
+        String ver="2.4.0";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         release=button(ver,false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);
@@ -188,16 +193,43 @@ public final class MainActivity extends Activity {
             boolean gift="gift".equals(row.optString("kind"));
             int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:LILAC);
             int sekerBg=tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:0xffffdfed;
-            int bg=new int[]{PANEL,0xff251548,0xfffff8e9,0xff0c221b,sekerBg,0xff101622}[selected];
-            boolean light=selected==2||selected==4;
+            int bg=new int[]{PANEL,0xff251548,0xfffff8e9,0xff0c221b,sekerBg,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff}[selected];
+            boolean light=selected==2||selected==4||selected==11;
             LinearLayout card=layout(false);
-            card.setBackground(round(bg,selected==3?3:13));card.setPadding(px(13),px(9),px(13),px(10));
+            card.setBackground(round(bg,selected==3||selected==8?3:13));card.setPadding(px(13),px(9),px(13),px(10));
             String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":"Lumni";
             String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
             int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:0xff783683;
-            TextView owner=label(prefix+"  ·  "+badge+row.optString("user"),14,light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:MINT):accent,true);
+            int ownerColor=light?lightAccent:selected==3?(gift?0xffffc756:kk?KICK_GREEN:yt?YT_RED:MINT):selected==6&&!gift&&!tt&&!kk&&!yt?0xffffb085:selected==9&&!gift&&!tt&&!kk&&!yt?0xfff3d078:accent;
+            TextView owner=label(prefix+"  ·  "+badge+row.optString("user"),14,ownerColor,true);
             card.addView(owner);
-            TextView body=label(row.optString("text"),17,light?BG:INK,false);
+            String rawText=row.optString("text");
+            SpannableStringBuilder sb=new SpannableStringBuilder();
+            JSONArray tags=row.optJSONArray("tags");
+            int orangeFg=light?0xffc94a00:0xffffa94d;
+            int orangeBg=light?0x33ff8c00:0x38ff922b;
+            if(tags!=null)for(int ti=0;ti<tags.length();ti++){
+                String tg=tags.optString(ti,"").trim();
+                if(!tg.isEmpty()){
+                    int s=sb.length();
+                    sb.append(" ").append(tg).append(" ");
+                    sb.setSpan(new ForegroundColorSpan(orangeFg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new BackgroundColorSpan(orangeBg),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.setSpan(new StyleSpan(Typeface.BOLD),s,sb.length(),Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                    sb.append(" ");
+                }
+            }
+            int textStart=sb.length();
+            sb.append(rawText);
+            Matcher matcher=MENTION_RX.matcher(rawText);
+            while(matcher.find()){
+                int ms=textStart+matcher.start(2), me=textStart+matcher.end(2);
+                sb.setSpan(new ForegroundColorSpan(orangeFg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new BackgroundColorSpan(orangeBg),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+                sb.setSpan(new StyleSpan(Typeface.BOLD),ms,me,Spannable.SPAN_EXCLUSIVE_EXCLUSIVE);
+            }
+            TextView body=label("",17,light?BG:INK,false);
+            body.setText(sb);
             if(selected==3)body.setTypeface(Typeface.MONOSPACE);
             card.addView(body);stream.addView(card);gap(stream,7);
         }
