@@ -1,12 +1,14 @@
 package app.ortakchat.mobile;
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageInstaller;
 import android.content.pm.PackageManager;
 import android.hardware.camera2.*;
 import android.hardware.camera2.params.StreamConfigurationMap;
 import android.media.Image;
 import android.media.ImageReader;
 import android.os.*;
+import android.provider.Settings;
 import android.graphics.Color;
 import android.graphics.ImageFormat;
 import android.graphics.Matrix;
@@ -26,6 +28,7 @@ import android.widget.*;
 import java.io.*;
 import java.net.*;
 import java.nio.ByteBuffer;
+import java.security.MessageDigest;
 import java.util.*;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
@@ -33,7 +36,9 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b, TW_PURPLE=0xffb983ff;
-    private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)");
+    private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])");
+    private static final Pattern APK_SHA_RX=Pattern.compile("([0-9a-fA-F]{64})\\s+\\S*OrtakChat-[^\\s]+-Android\\.apk");
+    private static final String ACTION_INSTALL="app.ortakchat.mobile.INSTALL_STATUS";
     private static final String SITE="https://github.com/bylordwz/ortak-chat/releases/latest";
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ArrayList<JSONObject> rows=new ArrayList<>();
@@ -48,9 +53,11 @@ public final class MainActivity extends Activity {
     private boolean online,active,scheduled;
     private String retryCode;
     private int attempts;
+    private volatile String installedVer="2.7.0",latestVer,latestApkUrl,latestApkSha;
+    private volatile boolean checkingUpdate,updatingApp,pendingInstallPerm;
     private LinearLayout content;
     private final Runnable retry=new Runnable(){public void run(){if(retryCode!=null&&link==null)join(retryCode);}};
-    private final Runnable updates=new Runnable(){public void run(){checked=SystemClock.elapsedRealtime();checkRelease();ui.postDelayed(this,21600000);}};
+    private final Runnable updates=new Runnable(){public void run(){checked=SystemClock.elapsedRealtime();checkRelease(false);ui.postDelayed(this,21600000);}};
     private final Runnable expire=new Runnable(){public void run(){render();}};
     private final Runnable refresh=()->{scheduled=false;if(active)render();};
     private int px(int n){return Math.round(n*getResources().getDisplayMetrics().density);}
@@ -89,9 +96,10 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.6.0";
+        String ver="2.7.0";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
-        release=button(ver,false,v->openRelease());
+        installedVer=ver;
+        release=button(ver,false,v->onReleaseClick());
         title.addView(release);root.addView(title);gap(root,12);
         content=layout(false);root.addView(content,new LinearLayout.LayoutParams(-1,0,1));
         status=label("PC sohbeti  •  Bağlantı bekleniyor",13,MUTE,false);
@@ -430,33 +438,223 @@ public final class MainActivity extends Activity {
         });
         dlg.show();
     }
-    private void openRelease(){
+    private void onReleaseClick(){
+        if(updatingApp){Toast.makeText(this,"Güncelleme indiriliyor…",Toast.LENGTH_SHORT).show();return;}
+        if(latestApkUrl!=null){startAndroidUpdate();return;}
+        checkRelease(true);
+    }
+    private void openReleaseFallback(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SITE)));}
         catch(Exception e){Toast.makeText(this,"Tarayıcı açılamadı",Toast.LENGTH_LONG).show();}
     }
-    private void checkRelease(){
+    private void resetUpdateBtn(){
+        if(isDestroyed())return;
+        if(latestVer!=null&&latestApkUrl!=null){
+            release.setText("Güncelle · "+latestVer);
+            release.setTextColor(MINT);
+        }else{
+            release.setText(installedVer);
+            release.setTextColor(INK);
+        }
+        release.setEnabled(true);
+    }
+    protected void onActivityResult(int reqCode,int resultCode,Intent data){
+        super.onActivityResult(reqCode,resultCode,data);
+        if(reqCode==4853&&pendingInstallPerm){
+            pendingInstallPerm=false;
+            if(Build.VERSION.SDK_INT<26||getPackageManager().canRequestPackageInstalls()){
+                startAndroidUpdate();
+            }else{
+                Toast.makeText(this,"Tek tuşla güncelleme için uygulama yükleme izni gerekli.",Toast.LENGTH_LONG).show();
+            }
+        }
+    }
+    protected void onNewIntent(Intent intent){
+        super.onNewIntent(intent);
+        if(intent==null||!ACTION_INSTALL.equals(intent.getAction()))return;
+        int st=intent.getIntExtra(PackageInstaller.EXTRA_STATUS,-99);
+        if(st==PackageInstaller.STATUS_PENDING_USER_ACTION){
+            Intent confirm=intent.getParcelableExtra(Intent.EXTRA_INTENT);
+            if(confirm!=null){
+                try{startActivity(confirm);}catch(Exception e){
+                    updatingApp=false;resetUpdateBtn();openReleaseFallback();
+                }
+            }
+        }else if(st==PackageInstaller.STATUS_SUCCESS){
+            updatingApp=false;resetUpdateBtn();
+        }else{
+            updatingApp=false;resetUpdateBtn();
+            String msg=intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE);
+            Toast.makeText(this,"Güncelleme kurulamadı"+(msg!=null?": "+msg:""),Toast.LENGTH_LONG).show();
+        }
+    }
+    private void startAndroidUpdate(){
+        if(updatingApp||latestApkUrl==null)return;
+        if(Build.VERSION.SDK_INT>=26&&!getPackageManager().canRequestPackageInstalls()){
+            pendingInstallPerm=true;
+            Toast.makeText(this,"Otomatik güncelleme için kurulum iznini aç.",Toast.LENGTH_LONG).show();
+            try{
+                startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,Uri.parse("package:"+getPackageName())),4853);
+            }catch(Exception e){
+                pendingInstallPerm=false;openReleaseFallback();
+            }
+            return;
+        }
+        updatingApp=true;
+        release.setEnabled(false);
+        release.setText("İndiriliyor…");
+        final String apkUrl=latestApkUrl, expectSha=latestApkSha;
+        new Thread(()->{
+            HttpURLConnection conn=null;
+            File outFile=new File(getCacheDir(),"ortakchat-update.apk");
+            try{
+                URL url=new URL(apkUrl);
+                int redirects=0;
+                while(true){
+                    conn=(HttpURLConnection)url.openConnection();
+                    conn.setConnectTimeout(10000);conn.setReadTimeout(20000);
+                    conn.setInstanceFollowRedirects(false);
+                    conn.setRequestProperty("User-Agent","OrtakChat-Android");
+                    int code=conn.getResponseCode();
+                    if(code==301||code==302||code==303||code==307||code==308){
+                        String loc=conn.getHeaderField("Location");
+                        conn.disconnect();conn=null;
+                        if(loc==null||++redirects>5)throw new IOException("Geçersiz yönlendirme");
+                        URL nextUrl=new URL(loc);
+                        String h=nextUrl.getHost().toLowerCase(Locale.ROOT);
+                        if(!"https".equalsIgnoreCase(nextUrl.getProtocol())||(!h.equals("github.com")&&!h.endsWith(".githubusercontent.com"))){
+                            throw new IOException("Güvenilmeyen adres");
+                        }
+                        url=nextUrl;
+                        continue;
+                    }
+                    if(code!=200)throw new IOException("HTTP "+code);
+                    break;
+                }
+                long total=conn.getContentLengthLong();
+                MessageDigest md=MessageDigest.getInstance("SHA-256");
+                try(InputStream in=conn.getInputStream();FileOutputStream fos=new FileOutputStream(outFile)){
+                    byte[] buf=new byte[16384];
+                    long recv=0,lastUi=0;int r;
+                    while((r=in.read(buf))>0){
+                        fos.write(buf,0,r);
+                        md.update(buf,0,r);
+                        recv+=r;
+                        long now=SystemClock.elapsedRealtime();
+                        if(total>0&&(now-lastUi>=120||recv==total)){
+                            lastUi=now;
+                            int pct=(int)Math.min(100,recv*100/total);
+                            ui.post(()->{if(!isDestroyed())release.setText("%"+pct);});
+                        }
+                    }
+                }
+                byte[] digest=md.digest();
+                StringBuilder hex=new StringBuilder();
+                for(byte b:digest)hex.append(String.format(Locale.ROOT,"%02x",b));
+                if(expectSha!=null&&!expectSha.isEmpty()&&!hex.toString().equalsIgnoreCase(expectSha)){
+                    throw new IOException("SHA-256 doğrulaması başarısız");
+                }
+                ui.post(()->{if(!isDestroyed())release.setText("Kuruluyor…");});
+                PackageInstaller pi=getPackageManager().getPackageInstaller();
+                PackageInstaller.SessionParams params=new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
+                params.setAppPackageName(getPackageName());
+                int sid=pi.createSession(params);
+                try(PackageInstaller.Session sess=pi.openSession(sid)){
+                    try(OutputStream os=sess.openWrite("base.apk",0,outFile.length());InputStream is=new FileInputStream(outFile)){
+                        byte[] buf=new byte[16384];int r;
+                        while((r=is.read(buf))>0)os.write(buf,0,r);
+                        sess.fsync(os);
+                    }
+                    Intent cb=new Intent(this,MainActivity.class);
+                    cb.setAction(ACTION_INSTALL);
+                    int pFlags=PendingIntent.FLAG_UPDATE_CURRENT|(Build.VERSION.SDK_INT>=31?PendingIntent.FLAG_MUTABLE:0);
+                    PendingIntent sender=PendingIntent.getActivity(this,sid,cb,pFlags);
+                    sess.commit(sender.getIntentSender());
+                }
+                outFile.delete();
+            }catch(Exception ex){
+                outFile.delete();
+                ui.post(()->{
+                    updatingApp=false;resetUpdateBtn();
+                    if(!isDestroyed()){
+                        Toast.makeText(this,"Otomatik güncelleme başarısız, sayfa açılıyor.",Toast.LENGTH_SHORT).show();
+                        openReleaseFallback();
+                    }
+                });
+            }finally{
+                if(conn!=null)conn.disconnect();
+            }
+        },"apk-update").start();
+    }
+    private void checkRelease(boolean manual){
+        if(checkingUpdate||updatingApp)return;
+        checkingUpdate=true;
+        if(manual&&!isDestroyed()){release.setEnabled(false);release.setText("Denetleniyor…");}
         new Thread(()->{
             HttpURLConnection conn=null;
             try{
                 conn=(HttpURLConnection)new URL("https://api.github.com/repos/bylordwz/ortak-chat/releases/latest").openConnection();
                 conn.setConnectTimeout(7000);conn.setReadTimeout(7000);conn.setInstanceFollowRedirects(false);
                 conn.setRequestProperty("User-Agent","OrtakChat-Android");
-                if(conn.getResponseCode()!=200)return;
+                if(conn.getResponseCode()!=200)throw new IOException();
                 try(BufferedReader r=new BufferedReader(new InputStreamReader(conn.getInputStream(),"UTF-8"))){
                     StringBuilder text=new StringBuilder();String line;
                     while((line=r.readLine())!=null&&text.length()<524288)text.append(line);
-                    String tag=new JSONObject(text.toString()).optString("tag_name");
-                    if(!tag.matches("v?\\d+\\.\\d+\\.\\d+"))return;
+                    JSONObject obj=new JSONObject(text.toString());
+                    String tag=obj.optString("tag_name");
+                    if(!tag.matches("v?\\d+\\.\\d+\\.\\d+")){
+                        if(manual)ui.post(()->{resetUpdateBtn();Toast.makeText(this,"Sürümünüz güncel ("+installedVer+")",Toast.LENGTH_SHORT).show();});
+                        return;
+                    }
                     String[] parts=tag.replace("v","").split("\\.");
-                    String[] installed=getPackageManager().getPackageInfo(getPackageName(),0).versionName.split("\\.");
+                    String[] installed=installedVer.split("\\.");
+                    boolean newer=false;
                     for(int i=0;i<3;i++){
                         int a=Integer.parseInt(parts[i]),b=Integer.parseInt(installed[i]);
                         if(a==b)continue;
-                        if(a>b)ui.post(()->{if(!isDestroyed()){release.setText("Güncelle ↗");release.setTextColor(MINT);}});
+                        newer=a>b;
                         break;
                     }
+                    String apkUrl=null;
+                    JSONArray assets=obj.optJSONArray("assets");
+                    if(assets!=null)for(int i=0;i<assets.length();i++){
+                        JSONObject as=assets.optJSONObject(i);
+                        if(as==null)continue;
+                        String n=as.optString("name"),u=as.optString("browser_download_url");
+                        if(n.startsWith("OrtakChat-")&&n.endsWith("-Android.apk")&&u.toLowerCase(Locale.ROOT).startsWith("https://")){
+                            apkUrl=u;break;
+                        }
+                    }
+                    String sha="";
+                    Matcher sm=APK_SHA_RX.matcher(obj.optString("body"));
+                    if(sm.find())sha=sm.group(1).toLowerCase(Locale.ROOT);
+                    final boolean hasNew=newer;
+                    final String fTag=tag.replace("v",""),fUrl=apkUrl,fSha=sha;
+                    ui.post(()->{
+                        if(isDestroyed())return;
+                        if(hasNew){
+                            latestVer=fTag;latestApkUrl=fUrl;latestApkSha=fSha;
+                            resetUpdateBtn();
+                            if(manual){
+                                if(latestApkUrl!=null)startAndroidUpdate();
+                                else openReleaseFallback();
+                            }
+                        }else{
+                            latestVer=null;latestApkUrl=null;latestApkSha=null;
+                            resetUpdateBtn();
+                            if(manual)Toast.makeText(this,"Sürümünüz güncel ("+installedVer+")",Toast.LENGTH_SHORT).show();
+                        }
+                    });
                 }
-            }catch(Exception ignored){}finally{if(conn!=null)conn.disconnect();}
+            }catch(Exception ignored){
+                if(manual)ui.post(()->{
+                    resetUpdateBtn();
+                    if(!isDestroyed())Toast.makeText(this,"Sürüm kontrol edilemedi.",Toast.LENGTH_SHORT).show();
+                });
+            }finally{
+                checkingUpdate=false;
+                if(conn!=null)conn.disconnect();
+            }
         },"version").start();
     }
     private long checked;

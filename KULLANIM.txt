@@ -1,4 +1,4 @@
-ORTAK CHAT 2.6.0  |  Windows x64
+ORTAK CHAT 2.7.0  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -100,8 +100,9 @@ GitHub Releases üzerinden yeni kararlı sürüm arar. Sürüm denetimi internet
 gerektirir. GitHub bağlantı IP’sini görür. Sohbet veya ayar gönderilmez.
 Windows uygulamasında bulunan Güncellemeyi denetle düğmesine bastığında yeni bir
 sürüm varsa Windows paketini indirir, doğrular, dosyaları kendi günceller ve
-uygulamayı otomatik olarak yeniden başlatır (ayarların korunur). Android'de aynı
-imzalı APK dosyasını sürüm sayfasından indirip kurabilirsin.
+uygulamayı otomatik olarak yeniden başlatır (ayarların korunur). Android'de de
+sağ üstteki sürüm/Güncelle düğmesine basıldığında yeni APK indirilir, SHA-256
+ile doğrulanır ve tek dokunuşla kurulum başlatılır.
 
 KULLANIM İPUÇLARI
 

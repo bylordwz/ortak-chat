@@ -105,13 +105,15 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  await page.fill('#twitchUsers','');await page.click('#connect button');
  await page.click('#gifts');await obs.waitForSelector('.gift',{state:'detached'});assert.equal(await obs.locator('.row').count(),2);
  command({type:'kick',rows:[{id:'kk-1',user:'Kicker',text:'@Yayıncı :KEKW: Kick :LUL: selam!',tags:['VIP'],emotes:[{code:':KEKW:',url:'https://files.kick.com/emotes/37226/fullsize'},{code:':LUL:',url:'https://files.kick.com/emotes/1234/fullsize'}],kind:'chat',level:30,mod:true}]});
- command({type:'youtube',rows:[{id:'yt-1',user:'YouTuber',text:'YouTube selam!',kind:'chat'}]});
+ command({type:'youtube',rows:[{id:'yt-1',user:'YouTuber',text:'@ali.veli. YouTube selam!',kind:'chat'}]});
  command({type:'twitch',rows:[{id:'tw-1',user:'Twitcher',text:'Twitch merhaba!',tags:['İlk mesaj'],kind:'chat',level:6}]});
  await obs.waitForSelector('.kk');await obs.waitForSelector('.yt');await obs.waitForSelector('.tw');
  await obs.waitForSelector('.row.kk .mention');
+ await obs.waitForSelector('.row.yt .mention');
  await obs.waitForSelector('.row.kk .tag');
  assert.equal(await obs.locator('.row.kk .inline-emote').count(),2);
  assert.equal(await obs.locator('.row.kk .mention').innerText(),'@Yayıncı');
+ assert.equal(await obs.locator('.row.yt .mention').innerText(),'@ali.veli');
  assert.equal(await obs.locator('.row.kk .tag').innerText(),'VIP');
  const mentionColor=await obs.locator('.row.kk .mention').evaluate(n=>getComputedStyle(n).color);
  assert(mentionColor==='rgb(255, 169, 77)'||mentionColor==='rgb(201, 74, 0)','orange mention color: '+mentionColor);

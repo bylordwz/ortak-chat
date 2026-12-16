@@ -21,7 +21,7 @@
  const el=(tag,cls,txt)=>{const n=document.createElement(tag);n.className=cls;if(txt)n.textContent=txt;return n};
  const safeMedia=u=>typeof u==='string'&&u.length<1500&&(/^https:\/\//i.test(u)||/^\/media\/[a-zA-Z0-9_-]{1,64}$/.test(u))?u:'';
  const escRx=s=>s.replace(/[.*+?^${}()|[\]\\]/g,'\\$&');
- const mentionRx=/(^|[\s(\["',:;])(@[a-zA-Z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)/g;
+ const mentionRx=/(^|[\s(\["',:;])(@[a-zA-Z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[a-zA-Z0-9_\u00C0-\u024F\u0400-\u04FF])/g;
  function appendPlainWithMentions(container,str){
   let last=0,m;
   mentionRx.lastIndex=0;

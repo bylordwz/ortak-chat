@@ -110,7 +110,21 @@ namespace OrtakChat {
           var replyTo = Value(d, "reply_to_name");
           if (replyTo.Length == 0) replyTo = Value(d, "yanit_isim");
           if (replyTo.Length == 0) replyTo = Value(d, "reply_user");
+          if (replyTo.Length == 0) replyTo = Value(d, "reply_display_name");
+          if (replyTo.Length == 0) replyTo = Value(d, "yanit_kullanici");
+          if (replyTo.Length == 0) replyTo = Value(d, "yanitlanan_kisi");
+          if (replyTo.Length == 0) replyTo = Value(d, "target_user");
           if (replyTo.Length == 0) replyTo = Value(d, "mention");
+          if (replyTo.Length == 0) {
+            foreach (var rk in new[] { "reply_to", "yanit", "parent_message", "reply", "at_user", "referenced_message" }) {
+              if (d.TryGetValue(rk, out var ro) && ro is Dictionary<string, object> rd) {
+                replyTo = Value(rd, "display_name");
+                if (replyTo.Length == 0) replyTo = Value(rd, "username");
+                if (replyTo.Length == 0) replyTo = Value(rd, "name");
+                if (replyTo.Length > 0) break;
+              }
+            }
+          }
           if (replyTo.Length > 0) {
             var handle = replyTo.Trim().TrimStart('@').Replace(' ', '_');
             if (handle.Length > 0 && text.IndexOf("@" + handle, StringComparison.OrdinalIgnoreCase) < 0) {

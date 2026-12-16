@@ -360,7 +360,7 @@ namespace OrtakChat {
       }
     }
   }
-  static readonly Regex MentionRx=new Regex(@"(^|[\s(\[""',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]+)",RegexOptions.Compiled);
+  static readonly Regex MentionRx=new Regex(@"(^|[\s(\[""',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])",RegexOptions.Compiled);
   void RefreshHighlightBorders(){
     foreach(UIElement child in Chat.Children){
       if(child is Border card && card.Tag is Tuple<string,Border,Border,Brush,Thickness> info){
