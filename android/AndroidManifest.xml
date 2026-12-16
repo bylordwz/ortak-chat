@@ -1,6 +1,8 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ortakchat.mobile" android:versionCode="20500" android:versionName="2.5.0">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="app.ortakchat.mobile" android:versionCode="20600" android:versionName="2.6.0">
   <uses-sdk android:minSdkVersion="26" android:targetSdkVersion="35"/>
   <uses-permission android:name="android.permission.INTERNET"/>
+  <uses-permission android:name="android.permission.CAMERA"/>
+  <uses-feature android:name="android.hardware.camera" android:required="false"/>
   <application android:label="Ortak Chat" android:icon="@drawable/logo" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false" android:usesCleartextTraffic="false" android:supportsRtl="true">
     <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize" android:configChanges="screenSize|orientation|keyboardHidden">
       <intent-filter>

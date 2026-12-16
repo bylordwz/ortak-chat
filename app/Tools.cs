@@ -90,16 +90,31 @@ namespace OrtakChat {
   }
  }
  internal class PairWindow : SmallWindow {
-  readonly ComboBox adapters=new ComboBox{Margin=new Thickness(0,0,0,16),Padding=new Thickness(7)};
+  readonly ComboBox adapters=new ComboBox{Margin=new Thickness(0,0,0,14),Padding=new Thickness(7)};
   readonly TextBlock state,code;
-  readonly Button start;
+  readonly Image qrImage;
+  readonly Border qrBox;
+  readonly Button start,copyCode;
   internal PairWindow(MainWindow owner):base(owner,"Telefona bağlan"){
-   Label("İki cihazda aynı özel ağı kullan. Aşağıdaki ağı seçip kod oluştur. Kodu yalnızca kendi telefonuna gir.");
+   Label("İki cihazda aynı özel ağı kullan. Aşağıdaki ağı seçip QR veya kod oluştur. Yalnız kendi telefonunda kullan.");
    panel.Children.Add(adapters);
    state=Label("Ağlar aranıyor…");
-   code=Label("",18);code.FontFamily=new FontFamily("Consolas");
-   Label("Yalnız sohbet ve görünüm aktarılır. Kodu paylaşma. Bu pencereyi kapatırsan bağlantı kesilir. Küçültebilirsin.",13);
-   start=ActionButton("Kod oluştur",()=>{if(adapters.SelectedIndex>=0)owner.Send(new{type="pair",index=adapters.SelectedIndex});});
+   qrImage=new Image{Width=174,Height=174,Stretch=Stretch.Uniform};
+   RenderOptions.SetBitmapScalingMode(qrImage,BitmapScalingMode.NearestNeighbor);
+   qrBox=new Border{
+    Background=Brushes.White,CornerRadius=new CornerRadius(10),Padding=new Thickness(10),
+    HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,10),
+    Visibility=Visibility.Collapsed,Child=qrImage
+   };
+   panel.Children.Add(qrBox);
+   code=new TextBlock{Text="",FontSize=16,FontFamily=new FontFamily("Consolas"),Foreground=Brushes.White,TextWrapping=TextWrapping.Wrap,TextAlignment=TextAlignment.Center,Margin=new Thickness(0,0,0,8)};
+   panel.Children.Add(code);
+   copyCode=ActionButton("Kodu kopyala",()=>{
+    if(!string.IsNullOrEmpty(code.Text)){try{Clipboard.SetText(code.Text);state.Text="Bağlantı kodu panoya kopyalandı.";}catch{}}
+   });
+   copyCode.Visibility=Visibility.Collapsed;
+   Label("Yalnız sohbet aktarılır. Kodu veya QR’ı paylaşma. Pencereyi kapatırsan bağlantı kesilir.",12);
+   start=ActionButton("QR ve kod oluştur",()=>{if(adapters.SelectedIndex>=0)owner.Send(new{type="pair",index=adapters.SelectedIndex});});
    start.IsEnabled=false;
    ActionButton("Küçült",()=>WindowState=WindowState.Minimized);
    ActionButton("Bağlantıyı kapat",Close);
@@ -116,11 +131,28 @@ namespace OrtakChat {
     return;
    }
    switch((string)e["status"]){
-    case "ready":code.Text=(string)e["code"];state.Text="Uygulamada bu kodu gir. 12 saat geçerli.";start.Content="Kodu yenile";break;
-    case "connected":state.Text="Telefon bağlandı. Kod yenilenirse bağlantı kesilir.";break;
-    case "waiting":state.Text="Telefon bağlantısı bekleniyor…";break;
-    case "expired":state.Text="Oturum süresi doldu. Yeni kod oluştur.";code.Text="";break;
-    default:state.Text="Ağ açılamadı. Bağlantını ve 4851 numaralı bağlantı noktasını kontrol et.";code.Text="";break;
+    case "ready":
+     var pairCode=(string)e["code"];
+     code.Text=pairCode;
+     try{qrImage.Source=QrCode.RenderBitmap(pairCode,6);qrBox.Visibility=Visibility.Visible;}
+     catch{qrBox.Visibility=Visibility.Collapsed;}
+     copyCode.Visibility=Visibility.Visible;
+     state.Text="Android uygulamasında QR butonuna basıp okut veya kodu gir. 12 saat geçerli.";
+     start.Content="Kodu ve QR’ı yenile";
+     break;
+    case "connected":
+     qrBox.Visibility=Visibility.Collapsed;
+     state.Text="Telefon bağlandı. Kod yenilenirse bağlantı kesilir.";
+     break;
+    case "waiting":
+     if(!string.IsNullOrEmpty(code.Text)&&qrImage.Source!=null)qrBox.Visibility=Visibility.Visible;
+     state.Text="Telefon bağlantısı bekleniyor…";break;
+    case "expired":
+     qrBox.Visibility=Visibility.Collapsed;copyCode.Visibility=Visibility.Collapsed;
+     state.Text="Oturum süresi doldu. Yeni kod oluştur.";code.Text="";break;
+    default:
+     qrBox.Visibility=Visibility.Collapsed;copyCode.Visibility=Visibility.Collapsed;
+     state.Text="Ağ açılamadı. Bağlantını ve 4851 numaralı bağlantı noktasını kontrol et.";code.Text="";break;
    }
   }
  }

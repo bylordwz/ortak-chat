@@ -8,7 +8,7 @@ Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows 
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.5.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+1. GitHub Releases bölümündeki **OrtakChat-2.6.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -39,9 +39,9 @@ Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama 
 
 ## Android 8 ve üzeri
 
-1. **OrtakChat-2.5.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
-2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → Kod oluştur** yolunu izle.
-3. Kodu telefona girip **Bağlan** düğmesine bas. Temayı ve kanalı telefonda ayrıca seçebilirsin.
+1. **OrtakChat-2.6.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
+2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → QR ve kod oluştur** yolunu izle.
+3. Android uygulamasında **QR** düğmesine basıp bilgisayardaki QR kodu okut (veya kodu elle girip **Bağlan** düğmesine bas). Temayı ve kanalı telefonda ayrıca seçebilirsin.
 4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.
 
 Android uygulaması yalnızca bilgisayardan gelen birleşik sohbeti gösterir. Lumni, TikTok, Kick, YouTube ve Twitch bağlantılarını bilgisayardaki uygulamadan yönet. Telefonda yaptığın tema, filtre ve ekran temizleme işlemleri OBS yayınını değiştirmez.

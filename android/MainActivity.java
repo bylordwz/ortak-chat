@@ -1,8 +1,16 @@
 package app.ortakchat.mobile;
 import android.app.*;
 import android.content.*;
+import android.content.pm.PackageManager;
+import android.hardware.camera2.*;
+import android.hardware.camera2.params.StreamConfigurationMap;
+import android.media.Image;
+import android.media.ImageReader;
 import android.os.*;
 import android.graphics.Color;
+import android.graphics.ImageFormat;
+import android.graphics.Matrix;
+import android.graphics.SurfaceTexture;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
@@ -10,13 +18,16 @@ import android.text.*;
 import android.text.style.BackgroundColorSpan;
 import android.text.style.ForegroundColorSpan;
 import android.text.style.StyleSpan;
+import android.util.Size;
 import android.view.*;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.*;
 import java.io.*;
 import java.net.*;
+import java.nio.ByteBuffer;
 import java.util.*;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.*;
 import org.json.*;
 
@@ -31,7 +42,7 @@ public final class MainActivity extends Activity {
     private ScrollView scroll;
     private TextView status;
     private EditText code;
-    private Button release,connect,theme;
+    private Button release,connect,theme,scan;
     private int selected=0,source=0;
     private volatile ChatLink link;
     private boolean online,active,scheduled;
@@ -78,7 +89,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.5.0";
+        String ver="2.6.0";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         release=button(ver,false,v->openRelease());
         title.addView(release);root.addView(title);gap(root,12);
@@ -93,7 +104,9 @@ public final class MainActivity extends Activity {
         code.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO_EXCLUDE_DESCENDANTS);
         code.setSaveEnabled(false);code.setBackground(round(PANEL,12));code.setImeOptions(EditorInfo.IME_ACTION_DONE|EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING);
         code.setFilters(new InputFilter[]{new InputFilter.LengthFilter(50)});
-        row.addView(code,weight());gap(row,8);
+        row.addView(code,weight());gap(row,6);
+        scan=button("QR",false,v->startQrScan());
+        row.addView(scan);gap(row,6);
         connect=button("Bağlan",true,v->toggle());
         row.addView(connect);content.addView(row);
         code.setOnEditorActionListener((v,id,e)->{if(id==EditorInfo.IME_ACTION_DONE){toggle();return true;}return false;});
@@ -125,12 +138,12 @@ public final class MainActivity extends Activity {
     private void stop(){
         ui.removeCallbacks(retry);retryCode=null;
         ChatLink old=link;link=null;if(old!=null)old.close();
-        online=false;connect.setText("Bağlan");code.setEnabled(true);code.setHint("PC’deki bağlantı kodu");
+        online=false;connect.setText("Bağlan");code.setEnabled(true);scan.setEnabled(true);code.setHint("PC’deki bağlantı kodu");
         getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
     private void join(String data){
         if(link!=null)return;
-        ChatLink c=new ChatLink();link=c;connect.setText("Ayır");code.setEnabled(false);
+        ChatLink c=new ChatLink();link=c;connect.setText("Ayır");code.setEnabled(false);scan.setEnabled(false);
         status.setText("Bağlanıyor…");
         new Thread(()->{
             try{
@@ -242,6 +255,180 @@ public final class MainActivity extends Activity {
             help.setGravity(Gravity.CENTER);help.setPadding(px(12),0,px(12),0);stream.addView(help);
         }
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
+    }
+    private void startQrScan(){
+        if(link!=null||retryCode!=null)return;
+        if(checkSelfPermission(android.Manifest.permission.CAMERA)!=PackageManager.PERMISSION_GRANTED){
+            requestPermissions(new String[]{android.Manifest.permission.CAMERA},4852);
+            return;
+        }
+        openQrScanner();
+    }
+    public void onRequestPermissionsResult(int reqCode,String[] perms,int[] grants){
+        super.onRequestPermissionsResult(reqCode,perms,grants);
+        if(reqCode==4852){
+            if(grants.length>0&&grants[0]==PackageManager.PERMISSION_GRANTED)openQrScanner();
+            else status.setText("QR okutmak için kamera izni gerekli.");
+        }
+    }
+    private Size pickCameraSize(Size[] choices,int targetW,int targetH){
+        if(choices==null||choices.length==0)return new Size(targetW,targetH);
+        Size best=choices[0];int bestDiff=Integer.MAX_VALUE;
+        for(Size s:choices){
+            if(s.getWidth()>1920||s.getHeight()>1080)continue;
+            int diff=Math.abs(s.getWidth()-targetW)+Math.abs(s.getHeight()-targetH);
+            if(diff<bestDiff){bestDiff=diff;best=s;}
+        }
+        return best;
+    }
+    private void openQrScanner(){
+        Dialog dlg=new Dialog(this,android.R.style.Theme_Black_NoTitleBar_Fullscreen);
+        if(dlg.getWindow()!=null)dlg.getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        FrameLayout box=new FrameLayout(this);box.setBackgroundColor(Color.BLACK);
+        TextureView preview=new TextureView(this);
+        box.addView(preview,new FrameLayout.LayoutParams(-1,-1));
+
+        View reticle=new View(this);
+        GradientDrawable rd=new GradientDrawable();
+        rd.setColor(0);rd.setStroke(px(3),MINT);rd.setCornerRadius(px(16));
+        reticle.setBackground(rd);
+        FrameLayout.LayoutParams rlp=new FrameLayout.LayoutParams(px(230),px(230));
+        rlp.gravity=Gravity.CENTER;
+        box.addView(reticle,rlp);
+
+        TextView tip=label("PC’deki QR kodu çerçeveye ortala",15,INK,true);
+        tip.setGravity(Gravity.CENTER);tip.setPadding(px(16),px(14),px(16),px(14));
+        tip.setBackgroundColor(0x99000000);
+        FrameLayout.LayoutParams tlp=new FrameLayout.LayoutParams(-1,-2);tlp.gravity=Gravity.TOP;
+        box.addView(tip,tlp);
+
+        Button cancel=button("İptal",false,v->dlg.dismiss());
+        FrameLayout.LayoutParams clp=new FrameLayout.LayoutParams(-2,-2);
+        clp.gravity=Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL;clp.bottomMargin=px(34);
+        box.addView(cancel,clp);
+        dlg.setContentView(box);
+
+        HandlerThread thread=new HandlerThread("qr-cam");thread.start();
+        Handler bg=new Handler(thread.getLooper());
+        CameraDevice[] camRef=new CameraDevice[1];
+        CameraCaptureSession[] sessRef=new CameraCaptureSession[1];
+        ImageReader[] readerRef=new ImageReader[1];
+        AtomicBoolean done=new AtomicBoolean(false);
+        AtomicBoolean busy=new AtomicBoolean(false);
+
+        dlg.setOnDismissListener(d->{
+            done.set(true);
+            try{if(sessRef[0]!=null)sessRef[0].close();}catch(Exception ignored){}
+            try{if(camRef[0]!=null)camRef[0].close();}catch(Exception ignored){}
+            try{if(readerRef[0]!=null)readerRef[0].close();}catch(Exception ignored){}
+            thread.quitSafely();
+        });
+
+        Runnable startCam=()->{
+            try{
+                CameraManager cm=(CameraManager)getSystemService(CAMERA_SERVICE);
+                if(cm==null){ui.post(()->{dlg.dismiss();status.setText("Kamera bulunamadı.");});return;}
+                String camId=null;int sensorOrient=90;
+                for(String id:cm.getCameraIdList()){
+                    CameraCharacteristics cc=cm.getCameraCharacteristics(id);
+                    Integer facing=cc.get(CameraCharacteristics.LENS_FACING);
+                    if(facing!=null&&facing==CameraCharacteristics.LENS_FACING_BACK){
+                        camId=id;Integer o=cc.get(CameraCharacteristics.SENSOR_ORIENTATION);if(o!=null)sensorOrient=o;break;
+                    }
+                }
+                if(camId==null&&cm.getCameraIdList().length>0){
+                    camId=cm.getCameraIdList()[0];
+                    Integer o=cm.getCameraCharacteristics(camId).get(CameraCharacteristics.SENSOR_ORIENTATION);if(o!=null)sensorOrient=o;
+                }
+                if(camId==null){ui.post(()->{dlg.dismiss();status.setText("Kamera bulunamadı.");});return;}
+                StreamConfigurationMap map=cm.getCameraCharacteristics(camId).get(CameraCharacteristics.SCALER_STREAM_CONFIGURATION_MAP);
+                Size yuvSize=pickCameraSize(map!=null?map.getOutputSizes(ImageFormat.YUV_420_888):null,640,480);
+                Size prevSize=pickCameraSize(map!=null?map.getOutputSizes(SurfaceTexture.class):null,1280,720);
+
+                final int orient=sensorOrient;
+                ui.post(()->{
+                    int vw=preview.getWidth(),vh=preview.getHeight();
+                    if(vw>0&&vh>0){
+                        float sx=(float)vw/prevSize.getWidth(),sy=(float)vh/prevSize.getHeight();
+                        Matrix mat=new Matrix();
+                        if(orient==90||orient==270){
+                            float scale=Math.max((float)vw/prevSize.getHeight(),(float)vh/prevSize.getWidth());
+                            mat.setScale(prevSize.getHeight()*scale/vw,prevSize.getWidth()*scale/vh,vw/2f,vh/2f);
+                        }else{
+                            float scale=Math.max(sx,sy);
+                            mat.setScale(prevSize.getWidth()*scale/vw,prevSize.getHeight()*scale/vh,vw/2f,vh/2f);
+                        }
+                        preview.setTransform(mat);
+                    }
+                });
+
+                ImageReader ir=ImageReader.newInstance(yuvSize.getWidth(),yuvSize.getHeight(),ImageFormat.YUV_420_888,2);
+                readerRef[0]=ir;
+                ir.setOnImageAvailableListener(reader->{
+                    Image img=null;
+                    try{
+                        img=reader.acquireLatestImage();
+                        if(img==null||done.get()||!busy.compareAndSet(false,true))return;
+                        Image.Plane yp=img.getPlanes()[0];
+                        ByteBuffer buf=yp.getBuffer();
+                        byte[] bytes=new byte[buf.remaining()];
+                        buf.get(bytes);
+                        int iw=img.getWidth(),ih=img.getHeight(),stride=yp.getRowStride();
+                        img.close();img=null;
+                        try{
+                            String raw=QrDecoder.decodeYPlane(bytes,iw,ih,stride);
+                            if(raw!=null){
+                                String clean=ChatLink.normalizeCode(raw);
+                                ChatLink.unpack(clean);
+                                if(done.compareAndSet(false,true)){
+                                    ui.post(()->{
+                                        dlg.dismiss();
+                                        code.setText(clean);
+                                        toggle();
+                                    });
+                                }
+                            }
+                        }catch(Exception ignored){}
+                        finally{busy.set(false);}
+                    }catch(Exception ignored){busy.set(false);}
+                    finally{if(img!=null)try{img.close();}catch(Exception ignored){}}
+                },bg);
+
+                SurfaceTexture st=preview.getSurfaceTexture();
+                if(st==null)return;
+                st.setDefaultBufferSize(prevSize.getWidth(),prevSize.getHeight());
+                Surface previewSurf=new Surface(st);
+                cm.openCamera(camId,new CameraDevice.StateCallback(){
+                    public void onOpened(CameraDevice cam){
+                        if(done.get()){cam.close();return;}
+                        camRef[0]=cam;
+                        try{
+                            CaptureRequest.Builder b=cam.createCaptureRequest(CameraDevice.TEMPLATE_PREVIEW);
+                            b.addTarget(previewSurf);b.addTarget(ir.getSurface());
+                            b.set(CaptureRequest.CONTROL_AF_MODE,CaptureRequest.CONTROL_AF_MODE_CONTINUOUS_PICTURE);
+                            cam.createCaptureSession(Arrays.asList(previewSurf,ir.getSurface()),new CameraCaptureSession.StateCallback(){
+                                public void onConfigured(CameraCaptureSession s){
+                                    if(done.get()){s.close();return;}
+                                    sessRef[0]=s;
+                                    try{s.setRepeatingRequest(b.build(),null,bg);}catch(Exception ignored){}
+                                }
+                                public void onConfigureFailed(CameraCaptureSession s){ui.post(dlg::dismiss);}
+                            },bg);
+                        }catch(Exception e){ui.post(dlg::dismiss);}
+                    }
+                    public void onDisconnected(CameraDevice cam){cam.close();}
+                    public void onError(CameraDevice cam,int err){cam.close();ui.post(()->{dlg.dismiss();status.setText("Kamera açılamadı.");});}
+                },bg);
+            }catch(Exception e){ui.post(()->{dlg.dismiss();status.setText("Kamera açılamadı.");});}
+        };
+
+        preview.setSurfaceTextureListener(new TextureView.SurfaceTextureListener(){
+            public void onSurfaceTextureAvailable(SurfaceTexture st,int w,int h){bg.post(startCam);}
+            public void onSurfaceTextureSizeChanged(SurfaceTexture st,int w,int h){}
+            public boolean onSurfaceTextureDestroyed(SurfaceTexture st){return true;}
+            public void onSurfaceTextureUpdated(SurfaceTexture st){}
+        });
+        dlg.show();
     }
     private void openRelease(){
         try{startActivity(new Intent(Intent.ACTION_VIEW,Uri.parse(SITE)));}

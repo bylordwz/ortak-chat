@@ -1,4 +1,4 @@
-ORTAK CHAT 2.5.0  |  Windows x64
+ORTAK CHAT 2.6.0  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -79,10 +79,10 @@ ANDROID TELEFON
 
 1. Resmî GitHub sürüm sayfasından Android APK dosyasını indir.
 2. Bilgisayar ve telefonu aynı güvenilir özel ağa bağla.
-3. Windows'ta Telefon düğmesine bas. Ağı seç ve Kod oluştur düğmesine bas.
-4. Kodu telefondaki Ortak Chat uygulamasına yaz. Bağlan düğmesine bas.
-   Yalnızca güvenilir özel ağda bağlantıya izin ver. Port yönlendirme yapma.
-   Yalıtılmış misafir ağları ve güvenlik duvarı bağlantıyı engelleyebilir.
+3. Windows'ta Telefon düğmesine bas. Ağı seç ve QR ve kod oluştur düğmesine bas.
+4. Telefondaki Ortak Chat uygulamasında QR düğmesiyle kodu kameradan okut veya
+   kodu elle yazıp Bağlan düğmesine bas. Yalnızca güvenilir özel ağda bağlantıya
+   izin ver. Port yönlendirme yapma. Yalıtılmış misafir ağları bağlantıyı kesebilir.
 5. Telefon penceresini küçültebilirsin. Kapatınca bağlantı kesilir.
    Kodu yenilemek eski kodu geçersiz kılar. Oturum en çok 12 saat sürer.
 

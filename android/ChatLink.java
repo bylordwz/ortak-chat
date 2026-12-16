@@ -12,8 +12,19 @@ public final class ChatLink implements Closeable {
     private DataInputStream input;
     private byte[] key;
     private int index;
+    static String normalizeCode(String raw) {
+        if (raw == null) return "";
+        String t = raw.trim();
+        int q = t.toLowerCase(java.util.Locale.ROOT).indexOf("code=");
+        if (q >= 0) {
+            t = t.substring(q + 5);
+            int amp = t.indexOf('&');
+            if (amp >= 0) t = t.substring(0, amp);
+        }
+        return t;
+    }
     static byte[] unpack(String code) throws IOException {
-        String s=code.trim().toUpperCase(java.util.Locale.ROOT).replaceAll("[\\s-]","").replace('O','0').replace('I','1').replace('L','1');
+        String s=normalizeCode(code).trim().toUpperCase(java.util.Locale.ROOT).replaceAll("[\\s-]","").replace('O','0').replace('I','1').replace('L','1');
         if(s.length()!=32)throw new IOException();
         byte[] data=new byte[20];
         int n=0,bits=0,p=0;

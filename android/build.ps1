@@ -1,4 +1,4 @@
-#Requires -Version 7.0
+﻿#Requires -Version 7.0
 param([string]$Sdk=$env:ANDROID_HOME,[string]$KeyStore=$env:ORTAK_STORE)
 $ErrorActionPreference='Stop'
 if(!$Sdk -or !$env:JAVA_HOME){throw 'ANDROID_HOME ve JAVA_HOME gerekli.'}
@@ -17,7 +17,7 @@ Push-Location $build
 try {
     Invoke-AndroidTool "$tools\aapt2.exe" @('compile','--dir',"$PSScriptRoot\res",'-o','resources.zip')
     Invoke-AndroidTool "$tools\aapt2.exe" @('link','-I',$jar,'--manifest',"$PSScriptRoot\AndroidManifest.xml",'-o','base.apk','resources.zip')
-    Invoke-AndroidTool $javac @('-encoding','UTF-8','-g:none','--release','8','-classpath',$jar,'-d',$classes,"$PSScriptRoot\MainActivity.java","$PSScriptRoot\ChatLink.java")
+    Invoke-AndroidTool $javac @('-encoding','UTF-8','-g:none','--release','8','-classpath',$jar,'-d',$classes,"$PSScriptRoot\MainActivity.java","$PSScriptRoot\ChatLink.java","$PSScriptRoot\QrDecoder.java")
     $inputs=[string[]](Get-ChildItem -LiteralPath $classes -Recurse -File -Filter '*.class').FullName
     Invoke-AndroidTool "$tools\d8.bat" (@('--release','--min-api','26','--lib',$jar,'--output',$build)+$inputs)
     $archive=[System.IO.Compression.ZipFile]::Open((Join-Path $build 'base.apk'),'Update')
