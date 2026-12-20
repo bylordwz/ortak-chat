@@ -247,7 +247,7 @@
  }
  function style(c){
    if(['lumni','tiktok','kick','youtube','twitch','all'].includes(query.get('source')))c.source=query.get('source');
-   if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel'].includes(query.get('theme')))c.theme=query.get('theme');
+   if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel','hale','balon','arena','inci','bilet','kadife','serit','cizgi'].includes(query.get('theme')))c.theme=query.get('theme');
    if(query.get('gifts')==='0')c.gifts=false;
    c.pins=query.get('pins')!=='0';
    if(Object.hasOwn(fontStacks,query.get('font')))c.font=query.get('font');

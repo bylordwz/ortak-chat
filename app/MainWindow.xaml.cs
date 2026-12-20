@@ -323,7 +323,7 @@ namespace OrtakChat {
       case "tahoma":family="Tahoma";break;
       case "georgia":family="Georgia";break;
       case "consolas":family="Consolas";break;
-      default:family=theme=="terminal"?"Consolas":theme=="kagit"?"Georgia":"Segoe UI";break;
+      default:family=theme=="terminal"||theme=="bilet"?"Consolas":theme=="kagit"?"Georgia":"Segoe UI";break;
     }
     if(!fontCache.TryGetValue(family,out var ff)){ff=new FontFamily(family);fontCache[family]=ff;}
     return ff;
@@ -349,6 +349,14 @@ namespace OrtakChat {
     ["lavanta"]=new[]{"#F2EBFF","#6836AE","#085F6A","#2B2046","#12652B","#AD2537","#723CAB"},
     ["okyanus"]=new[]{"#062D46","#79DCFF","#69FFDB","#ECFAFF","#A2FF9C","#FF9898","#D4B3FF"},
     ["piksel"]=new[]{"#201938","#FBD466","#81F5EA","#FFF8DE","#AEFA86","#FF8C8F","#D79AFF"},
+    ["hale"]=new[]{"#101016","#FFDFD9","#71ECE5","#FFFFFF","#A3F99C","#FF9299","#D7ACFF"},
+    ["balon"]=new[]{"#113C3B","#93FFDA","#71ECE5","#F1FFFA","#A3F99C","#FF9299","#D7ACFF"},
+    ["arena"]=new[]{"#14181E","#D9FF48","#71ECE5","#FFFFFF","#A3F99C","#FF9299","#D7ACFF"},
+    ["inci"]=new[]{"#FFF6F4","#932758","#096464","#391B33","#165C31","#AD2537","#64389D"},
+    ["bilet"]=new[]{"#FFF1C9","#873610","#096464","#35220C","#165C31","#AD2537","#64389D"},
+    ["kadife"]=new[]{"#320F25","#FFB3C6","#71ECE5","#FFF0DF","#A3F99C","#FF9299","#D7ACFF"},
+    ["serit"]=new[]{"#102439","#80DAFF","#71ECE5","#F4FAFF","#A3F99C","#FF9299","#D7ACFF"},
+    ["cizgi"]=new[]{"#F4FAFF","#0D488D","#096464","#0E192F","#165C31","#AD2537","#64389D"},
     ["gunduz"]=new[]{"#FFFFFF","#6D28D9","#0F766E","#0F172A","#15803D","#DC2626","#7C3AED"}
   };
   void ApplyShell(){
@@ -441,7 +449,8 @@ namespace OrtakChat {
     var theme=panel.theme??"gece";
     if(!colors.TryGetValue(theme,out var pal))pal=colors["gece"];
     string plat=r.platform??"lumni";
-    bool light=theme=="kagit"||theme=="seker"||theme=="gunduz"||theme=="lavanta";
+    bool hale=theme=="hale";
+    bool light=theme=="inci"||theme=="bilet"||theme=="cizgi"||theme=="kagit"||theme=="seker"||theme=="gunduz"||theme=="lavanta";
     int accentIdx=plat=="tiktok"?2:plat=="kick"?4:plat=="youtube"?5:plat=="twitch"?6:1;
     var accent=ColorBrush(r.kind=="gift"?(light?"#803900":"#FFC756"):pal[accentIdx]);
     int cardOpacity=Math.Max(0,Math.Min(100,panel.opacity));
@@ -462,6 +471,54 @@ namespace OrtakChat {
       BorderThickness=baseThickness,
       Background=ColorBrush(bgHex,theme=="sade"?0:Math.Max(light?70:0,cardOpacity))};
 
+    switch(theme){
+      case "hale":
+        box.CornerRadius=new CornerRadius(fontSize);
+        box.BorderThickness=new Thickness(1);
+        box.BorderBrush=ColorBrush("#E7E4FF",22);
+        box.Padding=new Thickness(fontSize*.8);
+        box.Margin=new Thickness(1,0,1,fontSize*.8);
+        break;
+      case "balon":
+        box.CornerRadius=new CornerRadius(22,22,22,3);
+        box.BorderThickness=new Thickness(1);
+        box.BorderBrush=ColorBrush("#87FFDA",28);
+        box.HorizontalAlignment=HorizontalAlignment.Left;
+        break;
+      case "arena":
+        box.CornerRadius=new CornerRadius(0,10,0,0);
+        box.BorderThickness=new Thickness(5,0,0,0);
+        box.BorderBrush=ColorBrush("#D9FF48");
+        break;
+      case "inci":
+        box.CornerRadius=new CornerRadius(24);
+        box.Padding=new Thickness(14,9,14,9);
+        box.BorderThickness=new Thickness(1);
+        box.BorderBrush=ColorBrush("#EFBFD0");
+        break;
+      case "bilet":
+        box.CornerRadius=new CornerRadius(3);
+        box.BorderThickness=new Thickness(0,2,0,0);
+        box.BorderBrush=ColorBrush("#AE6A33");
+        break;
+      case "kadife":
+        box.CornerRadius=new CornerRadius(18,3,18,3);
+        box.BorderThickness=new Thickness(1);
+        box.BorderBrush=ColorBrush("#D59D76");
+        break;
+      case "serit":
+        box.CornerRadius=new CornerRadius(2);
+        box.BorderThickness=new Thickness(0,0,0,1);
+        box.Margin=new Thickness(1,0,1,2);
+        box.Padding=new Thickness(6,3,6,3);
+        break;
+      case "cizgi":
+        box.CornerRadius=new CornerRadius(20);
+        box.BorderThickness=new Thickness(2);
+        box.BorderBrush=ColorBrush("#0E192F");
+        box.Effect=new System.Windows.Media.Effects.DropShadowEffect{ShadowDepth=3,BlurRadius=0,Color=Color.FromRgb(14,25,47)};
+        break;
+    }
     var contentStack=new StackPanel{Orientation=Orientation.Vertical};
     var text=new TextBlock{TextWrapping=TextWrapping.Wrap,FontSize=fontSize,FontFamily=ff,Foreground=ColorBrush(pal[3])};
     if(panel.timestamps && r.ts>0){
@@ -470,7 +527,27 @@ namespace OrtakChat {
     }
     string prefix=plat=="tiktok"?"♪  ":plat=="kick"?"K  ":plat=="youtube"?"▶  ":plat=="twitch"?"T  ":"✦  ";
     string badges=panel.badges?((r.mod?"MOD  ":"")+(r.level>0?"★"+r.level+"  ":"")):"";
-    text.Inlines.Add(new Run(prefix+badges+(r.user??"İzleyici")+"  "){FontWeight=FontWeights.Bold,Foreground=accent});
+    var username=r.user??"İzleyici";
+    if(hale){
+      var header=new WrapPanel{Margin=new Thickness(0,0,0,fontSize*.42)};
+      header.Children.Add(new Border{
+        Background=ColorBrush("#D4D2ED",17),BorderBrush=ColorBrush("#FFFBFF",21),BorderThickness=new Thickness(1),
+        CornerRadius=new CornerRadius(fontSize*.54),Padding=new Thickness(fontSize*.5,fontSize*.18,fontSize*.5,fontSize*.18),
+        Child=new TextBlock{Text=username,FontSize=fontSize*1.05,FontFamily=ff,FontWeight=FontWeights.Bold,
+          Foreground=ColorBrush("#FFE3DD"),TextTrimming=TextTrimming.CharacterEllipsis,
+          MaxWidth=Math.Max(52,ActualWidth-fontSize*(panel.avatar?6.5:3.5)-55)}
+      });
+      header.Children.Add(new TextBlock{Text=prefix+badges,FontWeight=FontWeights.Bold,FontSize=fontSize*.8,
+        Foreground=accent,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,0,0)});
+      contentStack.Children.Add(header);
+    }else{
+      if(theme=="arena"||theme=="cizgi")username=username.ToUpper(TrCulture);
+      if(theme=="inci")username+=" ♡";
+      var nameRun=new Run(prefix+badges+username+"  "){FontWeight=FontWeights.Bold,Foreground=accent};
+      if(theme=="arena"||theme=="kadife"||theme=="cizgi")nameRun.FontStyle=FontStyles.Italic;
+      if(theme=="kadife"&&panel.font=="default")nameRun.FontFamily=new FontFamily("Georgia");
+      text.Inlines.Add(nameRun);
+    }
     if(panel.badges&&r.tags!=null&&r.tags.Length>0){
       var tagFg=ColorBrush(light?"#C94A00":"#FFA94D");
       var tagBg=ColorBrush(light?"#FF8C00":"#FF922B",22);
@@ -482,8 +559,9 @@ namespace OrtakChat {
       }
     }
     if(!string.IsNullOrEmpty(r.text)){
+      if(!hale&&text.Inlines.Count>0&&(theme=="arena"||theme=="inci"||theme=="bilet"||theme=="kadife"||theme=="balon"||theme=="cizgi"))text.Inlines.Add(new LineBreak());
       int index=r.kind=="gift"?r.text.LastIndexOf(" ×",StringComparison.Ordinal):-1;
-      AppendRichRuns(text,index>0?r.text.Substring(0,index):r.text,r.emotes,fontSize,panel.bold,light,panel.media);
+      AppendRichRuns(text,index>0?r.text.Substring(0,index):r.text,r.emotes,fontSize,panel.bold||hale||theme=="cizgi",light,panel.media);
       if(index>0)text.Inlines.Add(new Run("  "+r.text.Substring(index+1)+" "){FontWeight=FontWeights.Bold,Foreground=accent});
     }
     contentStack.Children.Add(text);
@@ -508,7 +586,7 @@ namespace OrtakChat {
 
     Border avBox=null;
     if(panel.avatar){
-      double avSize=Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
+      double avSize=hale?fontSize*2.65:theme=="serit"?fontSize*1.45:Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
       string initial=!string.IsNullOrWhiteSpace(r.user)?r.user.Trim().Substring(0,1).ToUpper(TrCulture):"?";
       avBox=new Border{
         Width=avSize,Height=avSize,Margin=new Thickness(0,1,8,0),
@@ -519,6 +597,15 @@ namespace OrtakChat {
         Child=new TextBlock{Text=initial,FontSize=Math.Max(11,avSize*0.48),FontWeight=FontWeights.Bold,
           Foreground=accent,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center}
       };
+      if(hale){
+        var ring=r.kind=="gift"?"#FFDC87":"#80EAE7";
+        avBox.BorderBrush=ColorBrush(ring);
+        avBox.BorderThickness=new Thickness(1.6);
+        avBox.Margin=new Thickness(0,0,fontSize*.75,0);
+        avBox.Effect=new System.Windows.Media.Effects.DropShadowEffect{ShadowDepth=0,Opacity=.68,BlurRadius=fontSize*.74,Color=ColorBrush(ring).Color};
+      }
+      if(theme=="arena"||theme=="bilet")avBox.CornerRadius=new CornerRadius(3);
+      if(theme=="cizgi")avBox.Background=ColorBrush("#FFE461");
       if(!string.IsNullOrEmpty(r.avatar))LoadCardAvatar(avBox,r.avatar);
       var dock=new DockPanel{LastChildFill=true};
       DockPanel.SetDock(avBox,Dock.Left);

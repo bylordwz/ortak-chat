@@ -1,4 +1,4 @@
-ORTAK CHAT 2.8.0  |  Windows x64
+ORTAK CHAT 2.9.0  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -44,7 +44,11 @@ OBS için Görünüm → Hediyeleri göster seçeneğini, kendi ekranın için a
 Hediyesiz sohbet     http://localhost:4850/obs?gifts=0
 Sabit kartı gizle    http://localhost:4850/obs?pins=0
 
-Aurora, Lavanta, Okyanus ve Piksel dahil 16 tema var. Gelişmiş bölümünde
+Aurora, Lavanta, Okyanus ve Piksel dahil 24 tema var.
+Yeni temalar: Hale, Balon, Arena, İnci, Bilet, Kadife, Şerit ve Çizgi.
+Hale için avatarları açıp opaklığı %88, boyutu 20 px deneyebilirsin.
+OBS bağlantısı: http://localhost:4850/obs?theme=hale
+Gelişmiş bölümünde
 Sakin Akış ve 360 × 640 boyutlu Dikey Yayın profillerini deneyebilirsin.
 
 Ayrı kaynaklar kullanmak istersen aşağıdaki adreslerden birini kopyala.

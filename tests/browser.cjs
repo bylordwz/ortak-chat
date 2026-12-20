@@ -51,12 +51,12 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  command({type:'room',value:'live'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Odada · Canlı');
  command({type:'room',value:'off'});await page.waitForFunction(()=>document.querySelector('#lmState').textContent==='Kapalı');
  await page.click('#close');
- assert.equal(await page.locator('.theme').count(),16);
+ assert.equal(await page.locator('.theme').count(),24);
  const style=async patch=>page.evaluate(body=>fetch('/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}).then(r=>r.ok),patch);
  await style({duration:0});
  inject(testRows);inject(testRows);await obs.waitForSelector('.gift');
  assert.equal(await obs.locator('.row').count(),3);assert((await obs.locator('body').innerText()).includes('İyi yayınlar! 🎉'));
- for(const key of ['neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel','gece']){
+ for(const key of ['neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel','hale','balon','arena','inci','bilet','kadife','serit','cizgi','gece']){
    await page.click('.theme.'+key);
    await obs.waitForSelector('.stream[data-theme="'+key+'"]');
    assert.equal(await obs.locator('.row').count(),3);
@@ -236,6 +236,6 @@ const testRows=[message('one'),message('two','Şule','Buralar çok güzel olmuş
  await page.click('#presetVertical');
  await obs.waitForFunction(()=>document.getElementById('stream').offsetWidth===360);
  assert.equal(await page.locator('#height').inputValue(),'640');
-  console.log('OK. 16 themes / Twitch / inline emotes / highlight / alert / poll / filters / orange tags / 2000 rows / persistence. Errors:',errors);
+  console.log('OK. 24 themes / Twitch / inline emotes / highlight / alert / poll / filters / orange tags / 2000 rows / persistence. Errors:',errors);
  assert.equal(errors.length,0);
 })().catch(e=>{console.error(e);process.exitCode=1}).finally(async()=>{await browser?.close();await stop();});

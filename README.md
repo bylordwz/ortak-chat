@@ -1,6 +1,6 @@
 # Ortak Chat
 
-Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için 16 tema şablonu, canlı anket, mesaj vurgulama ve uyarı kutusu sunar.
+Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için 24 tema şablonu, canlı anket, mesaj vurgulama ve uyarı kutusu sunar.
 
 ![Ortak Chat yayın stüdyosu ve tema seçenekleri](docs/onizleme.png)
 
@@ -8,7 +8,7 @@ Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows 
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.8.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+1. GitHub Releases bölümündeki **OrtakChat-2.9.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -39,7 +39,7 @@ Aynı kanalda aynı kişinin art arda gönderdiği aynı hediye tek kartta sayı
 
 - OBS’de **Görünüm → Hediyeleri göster** seçeneği sohbeti ve hediye uyarısını birlikte yönetir. Yalnız sohbetten gizlemek için `?gifts=0` kullan.
 - Masaüstündeki **Hediyeler** düğmesi okuma panelini değiştirir. Telefonda kaynak listesinden **Hediyesiz** seçilebilir.
-- Yeni temalar **Aurora**, **Lavanta**, **Okyanus** ve **Piksel**. Gelişmiş bölümündeki **Sakin Akış** medya, hediye ve hareketi kapatır. **Dikey Yayın** 360 × 640 boyutunu uygular.
+- Yeni temalar **Hale**, **Balon**, **Arena**, **İnci**, **Bilet**, **Kadife**, **Şerit** ve **Çizgi**. Hale için avatarları açıp yazı boyutunu 20 px, opaklığı %88 seçebilirsin. OBS bağlantısı `http://localhost:4850/obs?theme=hale`. Gelişmiş bölümündeki **Sakin Akış** medya, hediye ve hareketi kapatır. **Dikey Yayın** 360 × 640 boyutunu uygular.
 
 ## Pencere ve yayın görünümü
 
@@ -51,7 +51,7 @@ Windows 10 sürüm 2004 ve üzerindeki yakalama koruması ana pencere, uygulama 
 
 ## Android 8 ve üzeri
 
-1. **OrtakChat-2.8.0-Android.apk** dosyasını resmî sürüm sayfasından kur.
+1. [OrtakChat-2.8.0-Android.apk](https://github.com/bylordwz/ortak-chat/releases/download/v2.8.0/OrtakChat-2.8.0-Android.apk) dosyasını resmî sürüm sayfasından kur.
 2. Bilgisayarla aynı özel ağa bağlan. Windows’ta **Telefon → QR ve kod oluştur** yolunu izle.
 3. Android uygulamasında **QR** düğmesine basıp bilgisayardaki QR kodu okut (veya kodu elle girip **Bağlan** düğmesine bas). Temayı ve kanalı telefonda ayrıca seçebilirsin.
 4. Windows’taki telefon penceresini küçült veya bağlantıyı sonlandırmak için kapat.
@@ -101,7 +101,7 @@ node tests/tiktok.cjs
 powershell.exe -NoProfile -File tests/Lumni.ps1
 ```
 
-Lumni testi için önce Windows uygulamasını Release modunda derle. Testler sentetik mesajlarla sabitlemeyi, hediye serilerini, 16 temayı, turuncu `@etiket` vurgusunu, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
+Lumni testi için önce Windows uygulamasını Release modunda derle. Testler sentetik mesajlarla sabitlemeyi, hediye serilerini, 24 temayı, turuncu `@etiket` vurgusunu, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
 
 ## Android derlemesi
 

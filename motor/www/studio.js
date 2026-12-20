@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz',aurora:'Aurora',lavanta:'Lavanta',okyanus:'Okyanus',piksel:'Piksel'};
+const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz',aurora:'Aurora',lavanta:'Lavanta',okyanus:'Okyanus',piksel:'Piksel',hale:'Hale',balon:'Balon',arena:'Arena',inci:'İnci',bilet:'Bilet',kadife:'Kadife',serit:'Şerit',cizgi:'Çizgi'};
 const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,firstMsgHighlight:true,source:'all',ttsMode:'off',blockedWords:'',blockedUsers:'',customCss:''};
 const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[

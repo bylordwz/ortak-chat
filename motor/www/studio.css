@@ -164,3 +164,23 @@ dialog button.primary{margin-top:14px}
 .piksel .swatch:before{background:#201938;color:#fbd466;font-family:monospace;border:2px solid #9585bc;border-radius:0;box-shadow:3px 3px #100e23}
 
 @media(min-width:491px) and (max-width:1200px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Additional theme previews */
+.theme>span{max-width:100%;padding-right:16px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hale .swatch{background:linear-gradient(135deg,#25363e,#42334c)}
+.hale .swatch:before{color:#ffe1dd;background:#111116;border:1px solid #ffffff45;border-radius:10px}
+.hale .swatch:after{content:"";order:-1;width:10px;height:10px;border-radius:50%;background:#12242b;border:1px solid #7df7f0;box-shadow:0 0 7px #57eee9;margin-right:-5px;z-index:1}
+.balon .swatch{background:#32736c}
+.balon .swatch:before{color:#93ffda;background:#113c3b;border-radius:15px 15px 15px 2px}
+.arena .swatch{background:#424947}
+.arena .swatch:before{background:#14181e;color:#d9ff48;border-left:5px solid;border-radius:0;transform:skew(-8deg);font-style:italic}
+.inci .swatch{background:#cb9fb3}
+.inci .swatch:before{background:#fff6f4;color:#932758;border-radius:18px;border:1px solid #edb0cc}
+.bilet .swatch{background:#b97144}
+.bilet .swatch:before{background:#fff1c9;color:#873610;border-radius:2px;border-bottom:2px dashed}
+.kadife .swatch{background:#663246}
+.kadife .swatch:before{color:#ffb3c6;background:#320f25;border:1px solid #d59d76;font-family:Georgia,serif;border-radius:12px 2px}
+.serit .swatch{background:#315776}
+.serit .swatch:before{color:#80daff;background:#102439;border-radius:2px;padding-block:1px;border-bottom:2px solid}
+.cizgi .swatch{background:#6992cf}
+.cizgi .swatch:before{background:#f4faff;color:#0d488d;border:2px solid #0e192f;box-shadow:3px 3px #0e192f;border-radius:12px;transform:rotate(-4deg)}
