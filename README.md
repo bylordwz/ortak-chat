@@ -2,19 +2,58 @@
 
 Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows penceresinde ve OBS tarayıcı kaynağında gösterir. Şeffaf yayın görünümü için 24 tema şablonu, canlı anket, mesaj vurgulama ve uyarı kutusu sunar.
 
-![Ortak Chat yayın stüdyosu ve tema seçenekleri](docs/onizleme.png)
+![Ortak Chat yayın stüdyosu, ayrı profil ve isim boyutları ve animasyonlar](docs/studyo.png)
 
 [Windows ve Android sürümlerini indir](https://github.com/bylordwz/ortak-chat/releases/latest)
 
+## Windows 2.11.0
+
+OBS ve tema → Görünüm bölümünde profil, isim ve mesaj boyutlarını
+ayrı ayarla. Profil ve isim kaydırıcılarını en sola götürünce tema
+boyutu kullanılır. OBS yayını ile Okuma paneli ayrı ayarları saklar.
+Animasyonlar seçeneğini açıp giriş ve silinme efektlerini ayrı seç.
+Sohbeti yönet → Gizle, mesajı Ortak Chat ve yayından kaldırır.
+Kaynak platformdaki mesajı silmez. Platformdan silinen bir mesaj için
+otomatik kaldırma, desteklenen silme olayı ve eşleşen mesaj kimliği gerektirir.
+Twitch, YouTube, Kick ve Lumni olayları işlenir. TikTok için Gizle kullan.
+
+Tenor ve Hızlı Resim HTTPS bağlantıları için mesaj başına bir önizleme
+oluşturulur. Mesaj beklemeden görünür, resim veya GIF sonra eklenir.
+Desteklenen örnek adres biçimleri
+- https://tenor.com/view/…
+- https://media.tenor.com/…/ornek.gif
+- https://hizliresim.com/…
+- https://i.hizliresim.com/…jpg
+
+Gelişmiş bölümünden bağlantı önizlemelerini tüm ekranlar için kapatabilirsin.
+GIF ve resimler seçeneği her ekran için ayrıdır. Önizleme açıksa sunucu
+görsel barındıran siteye bağlanır ve site IP adresini görebilir.
+Uygulama bağlantıyı tarayıcıda açmaz. Adres ve dosya türünü kontrol eder,
+6 MiB üzerindeki dosyaları reddeder ve görseli yeniden kodlar. Bu bir
+antivirüs ya da içerik denetimi değildir. Tanınmayan veya reddedilen
+bağlantılar metin olarak kalır. Otomatik önizlemeyi yalnızca güvendiğin
+yayınlarda kullan.
+
+Lumni penceresinde hesabına giriş yapıp yayın odasını aç. Windows
+panelindeki Yaz düğmesine bas, mesajını yaz ve Gönder'i seç. Bu özellik
+deneyseldir. Açık odanın sohbet alanı ve gönder düğmesi tanınamazsa işlem
+durur. Gönderim sonucunu Lumni üzerinden kontrol et.
+
+### Tema örnekleri
+
+![Hale, Balon, Arena, İnci, Bilet, Kadife, Şerit ve Çizgi](docs/temalar.png)
+
 ## Windows ve OBS
 
-1. **OrtakChat-2.10.0-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
+1. **OrtakChat-2.11.0-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
 Uygulama açıkken [yayın stüdyosundan](http://localhost:4850/) ayarları değiştirebilirsin. Örnek sekmesi yalnızca stüdyoda görünür. **OBS’ye test gönder** düğmesi yerel kaynağa sekiz saniyelik bir mesaj ekler.
 
 ### Sohbet yönetimi
+
+![Örnek sohbet, sabit mesaj ve yayın sırası](docs/yonetim.png)
 
 OBS ve tema → Sohbeti yönet yoluyla veya [yönetim ekranı](http://localhost:4850/yonet)
 adresinden aç. Bu adresi OBS'de özel tarayıcı paneli olarak kullan.
@@ -114,9 +153,13 @@ Microsoft Edge kurulu olmalı ve 4850 numaralı bağlantı noktası boş olmalı
 ```powershell
 npm.cmd ci --prefix motor --ignore-scripts
 npm.cmd test --prefix motor
+node tests/desk.cjs
+node tests/preview.cjs
 node tests/tiktok.cjs
 powershell.exe -NoProfile -File tests/Lumni.ps1
 ```
+
+Önizleme testi varsayılan olarak yerel örneklerle çalışır. `ORTAK_NETWORK=1` ile Tenor ve Hızlı Resim üzerinden örnek dosyaları da sınar. Lumni yazma testi sahte bir form kullanır ve yayın sohbetine mesaj göndermez.
 
 Lumni testi için önce Windows uygulamasını Release modunda derle. Testler sentetik mesajlarla sabitlemeyi, hediye serilerini, 24 temayı, turuncu `@etiket` vurgusunu, süre ve platform filtrelerini, yinelenen mesajları, yeniden bağlantıyı ve yoğun mesaj akışını kontrol eder. Gerçek yayın hesabına bağlanmaz.
 

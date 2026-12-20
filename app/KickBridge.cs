@@ -139,6 +139,12 @@ namespace OrtakChat {
       var data = ParsePayloadData(rawData, js);
       if (data == null) continue;
 
+      if(evtName.EndsWith("MessageDeletedEvent",StringComparison.OrdinalIgnoreCase)){
+        var deleted=Value(data,"message_id");
+        if(deleted.Length==0&&data.TryGetValue("message",out var target)&&target is Dictionary<string,object> old)deleted=Value(old,"id");
+        if(deleted.Length>0)result.Rows.Add(new{kind="delete",id=Limit("kk-"+deleted,256)});
+        continue;
+      }
       if (evtName.EndsWith("ChatMessageEvent", StringComparison.OrdinalIgnoreCase)) {
         var sender = data.TryGetValue("sender", out var sObj) ? sObj as Dictionary<string, object> : null;
         var user = Limit(Value(sender, "username"), 50);
@@ -463,6 +469,7 @@ namespace OrtakChat {
       var wrapper = e.ParameterObjectAsJson;
       if (wrapper.Length > 400000) return;
       if (wrapper.IndexOf("ChatMessageEvent", StringComparison.OrdinalIgnoreCase) < 0 &&
+          wrapper.IndexOf("MessageDeletedEvent", StringComparison.OrdinalIgnoreCase) < 0 &&
           wrapper.IndexOf("Subscription", StringComparison.OrdinalIgnoreCase) < 0 &&
           wrapper.IndexOf("KicksGifted", StringComparison.OrdinalIgnoreCase) < 0 &&
           wrapper.IndexOf("\"subscribe\"", StringComparison.Ordinal) < 0) return;

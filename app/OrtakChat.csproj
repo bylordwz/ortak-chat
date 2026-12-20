@@ -9,7 +9,7 @@
   <DebugSymbols>false</DebugSymbols>
   <Deterministic>true</Deterministic>
   <GenerateAssemblyInfo>true</GenerateAssemblyInfo>
-  <Version>2.10.0</Version>
+  <Version>2.11.0</Version>
   <AssemblyName>OrtakChat</AssemblyName>
   <RootNamespace>OrtakChat</RootNamespace>
   <Company>Ortak Chat</Company>
@@ -19,6 +19,7 @@
   <PathMap>$(MSBuildProjectDirectory)=/_/app</PathMap>
  </PropertyGroup>
  <ItemGroup>
+  <EmbeddedResource Include="LumniComposer.js" LogicalName="LumniComposer.js" />
   <Reference Include="System.Drawing"/>
   <Reference Include="System.IO.Compression"/>
   <Reference Include="System.IO.Compression.FileSystem"/>

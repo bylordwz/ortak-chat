@@ -118,6 +118,22 @@ namespace OrtakChat {
       var name = Value(d, "display_name");
       var type = Value(d, "type");
       if (type == "") type = Value(d, "kind");
+      var eventName = Value(d,"event");
+      if(eventName=="")eventName=Value(d,"olay");
+      if (type=="DELETE" || type=="delete" || type=="delete_message" || type=="message_deleted" || type=="mesaj_sil" ||
+          eventName=="message_deleted" || eventName=="mesaj_sil" || eventName=="delete_message") {
+        string deleted=Value(d,"message_id");
+        if(deleted.Length==0)deleted=Value(d,"mesaj_id");
+        foreach(var key in new[]{"old_record","old","payload","yuk","data"}){
+          if(d.TryGetValue(key,out var previous)&&previous is Dictionary<string,object> old){
+            if(deleted.Length==0)deleted=Value(old,"message_id");
+            if(deleted.Length==0)deleted=Value(old,"id");
+          }
+        }
+        if(deleted.Length==0)deleted=Value(d,"id");
+        if(deleted.Length>0)output.Add(new{kind="delete",id=Limit(deleted,256)});
+        return;
+      }
       if (name.Length != 0) {
         string kind = "chat", text = "", mediaKind = "";
         bool mediaPending = false, hasTarget = false;
@@ -232,7 +248,7 @@ namespace OrtakChat {
   }
 
   static void ParseJsonObjects(string text, List<object> output, List<MediaJob> jobs) {
-    if (string.IsNullOrEmpty(text) || text.Length > 262144 || text.IndexOf("\"display_name\"", StringComparison.Ordinal) < 0) return;
+    if (string.IsNullOrEmpty(text) || text.Length > 262144) return;
     var reader = new JavaScriptSerializer { RecursionLimit = 32, MaxJsonLength = 262144 };
     int first = text.IndexOfAny(new[] { '{', '[' });
     if (first >= 0) {
@@ -294,12 +310,15 @@ namespace OrtakChat {
         int offset = 5;
         if (offset + topicLen + eventLen + metaLen <= bytes.Length) {
           string topic = Encoding.UTF8.GetString(bytes, offset, topicLen);
+          var binaryEvent=Encoding.UTF8.GetString(bytes,offset+topicLen,eventLen);
           offset += topicLen + eventLen + metaLen;
           if (!IsChannelTopic(topic)) return result;
           result.Topic = topic;
           result.Signal = RoomSignal.Joined;
           if (encoding == 1 && offset < bytes.Length) {
             string json = Encoding.UTF8.GetString(bytes, offset, bytes.Length - offset);
+            if(binaryEvent=="message_deleted"||binaryEvent=="mesaj_sil"||binaryEvent=="delete_message")
+              json="{\"event\":\""+binaryEvent+"\",\"payload\":"+json+"}";
             ParseJsonObjects(json, result.Rows, result.MediaJobs);
           }
           return result;
@@ -494,6 +513,23 @@ namespace OrtakChat {
   CoreWebView2DevToolsProtocolEventReceiver wsRecv, wsSent, wsClosed, httpRecv;
   bool released, hasMessages, hasHistoryLoad;
   string lastSentState = "off";
+
+  internal async Task<string> SendChatAsync(string text) {
+    if(released||view.CoreWebView2==null||(lastSentState!="live"&&lastSentState!="room")||view.Source?.Host!="app.lumni.live")return "room";
+    string url=view.Source.AbsoluteUri;
+    string script;
+    using(var reader=new System.IO.StreamReader(typeof(RoomWindow).Assembly.GetManifestResourceStream("LumniComposer.js")))
+      script=reader.ReadToEnd();
+    async Task<string> Run(string phase){
+      var code="("+script+"\n)("+js.Serialize(text)+","+js.Serialize(phase)+","+js.Serialize(url)+")";
+      return js.Deserialize<string>(await view.CoreWebView2.ExecuteScriptAsync(code));
+    }
+    var result=await Run("fill");
+    if(result!="ready")return result;
+    await Task.Delay(130);
+    if(released||(lastSentState!="live"&&lastSentState!="room")||view.Source?.AbsoluteUri!=url)return "room";
+    return await Run("send");
+  }
 
   public RoomWindow(MainWindow main) {
     controller = main; Width = 940; Height = 690;

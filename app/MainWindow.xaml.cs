@@ -5,6 +5,7 @@ using System.Diagnostics;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Input;
+using System.Windows.Media.Animation;
 using System.Windows.Media;
 using System.Windows.Documents;
 using System.Windows.Interop;
@@ -37,6 +38,11 @@ namespace OrtakChat {
   public string url {get;set;}
  }
  public class PanelLook {
+  public int avatarSize {get;set;}
+  public int nameSize {get;set;}
+  public bool motion {get;set;}=true;
+  public string entrance {get;set;}="rise";
+  public string exit {get;set;}="fade";
   public string theme {get;set;}="gece";
   public string font {get;set;}="default";
   public int size {get;set;}=16;
@@ -242,6 +248,15 @@ namespace OrtakChat {
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
         case "style":look=json.ConvertToType<Look>(m["value"]);break;
         case "panel":panel=json.ConvertToType<PanelLook>(m["value"]);ApplyShell();Redraw();break;
+        case "delete":
+          var deletedId=m["id"] as string;
+          var deletedPlatform=m["platform"] as string;
+          rows.RemoveAll(r=>r.id==deletedId&&r.platform==deletedPlatform);
+          foreach(var card in Chat.Children.OfType<Border>().ToList()){
+            if(card.Tag is CardTag entry&&entry.Row.id==deletedId&&entry.Row.platform==deletedPlatform)
+              AnimateCard(card,true);
+          }
+          break;
         case "clear":rows.Clear();pinnedRow=null;try{tts?.SpeakAsyncCancelAll();ttsQueued=0;}catch{}Redraw();break;
         case "highlight":
           var hObj=m.ContainsKey("value")?m["value"] as Dictionary<string,object>:null;
@@ -267,11 +282,11 @@ namespace OrtakChat {
           if(!string.IsNullOrEmpty(mid)){
             bool hit=false;
             foreach(var r in rows){
-              if(r.id==mid){r.media=murl??"";r.mediaKind=mkind;r.mediaPending=false;hit=true;}
+              if(r.id==mid&&(!m.ContainsKey("platform")||r.platform==(string)m["platform"])){r.media=murl??"";r.mediaKind=mkind;r.mediaPending=false;hit=true;}
             }
             if(hit){
               if(WindowState==WindowState.Minimized)dirtyWhileMinimized=true;
-              else PatchCardMedia(mid,murl??"");
+              else PatchCardMedia(mid,murl??"",m.ContainsKey("platform")?(string)m["platform"]:null);
             }
           }
           break;
@@ -380,10 +395,10 @@ namespace OrtakChat {
     holder.Visibility=Visibility.Visible;
     Scroll.ScrollToEnd();
   }
-  void PatchCardMedia(string msgId,string rawUrl){
+  void PatchCardMedia(string msgId,string rawUrl,string platform){
     if(!panel.media)return;
     foreach(UIElement child in Chat.Children){
-      if(child is Border card && card.Tag is CardTag info && info.Row.id==msgId){
+      if(child is Border card && card.Tag is CardTag info && info.Row.id==msgId&&(platform==null||info.Row.platform==platform)){
         if(string.IsNullOrEmpty(rawUrl)){info.MediaHolder.Child=null;info.MediaHolder.Visibility=Visibility.Collapsed;}
         else LoadCardMedia(info.MediaHolder,rawUrl);
       }
@@ -533,7 +548,7 @@ namespace OrtakChat {
       header.Children.Add(new Border{
         Background=ColorBrush("#D4D2ED",17),BorderBrush=ColorBrush("#FFFBFF",21),BorderThickness=new Thickness(1),
         CornerRadius=new CornerRadius(fontSize*.54),Padding=new Thickness(fontSize*.5,fontSize*.18,fontSize*.5,fontSize*.18),
-        Child=new TextBlock{Text=username,FontSize=fontSize*1.05,FontFamily=ff,FontWeight=FontWeights.Bold,
+        Child=new TextBlock{Text=username,FontSize=panel.nameSize>0?panel.nameSize:fontSize*1.05,FontFamily=ff,FontWeight=FontWeights.Bold,
           Foreground=ColorBrush("#FFE3DD"),TextTrimming=TextTrimming.CharacterEllipsis,
           MaxWidth=Math.Max(52,ActualWidth-fontSize*(panel.avatar?6.5:3.5)-55)}
       });
@@ -544,6 +559,7 @@ namespace OrtakChat {
       if(theme=="arena"||theme=="cizgi")username=username.ToUpper(TrCulture);
       if(theme=="inci")username+=" ♡";
       var nameRun=new Run(prefix+badges+username+"  "){FontWeight=FontWeights.Bold,Foreground=accent};
+      if(panel.nameSize>0)nameRun.FontSize=panel.nameSize;
       if(theme=="arena"||theme=="kadife"||theme=="cizgi")nameRun.FontStyle=FontStyles.Italic;
       if(theme=="kadife"&&panel.font=="default")nameRun.FontFamily=new FontFamily("Georgia");
       text.Inlines.Add(nameRun);
@@ -586,7 +602,7 @@ namespace OrtakChat {
 
     Border avBox=null;
     if(panel.avatar){
-      double avSize=hale?fontSize*2.65:theme=="serit"?fontSize*1.45:Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
+      double avSize=panel.avatarSize>0?panel.avatarSize:hale?fontSize*2.65:theme=="serit"?fontSize*1.45:Math.Max(24,Math.Min(42,Math.Round(fontSize*1.75)));
       string initial=!string.IsNullOrWhiteSpace(r.user)?r.user.Trim().Substring(0,1).ToUpper(TrCulture):"?";
       avBox=new Border{
         Width=avSize,Height=avSize,Margin=new Thickness(0,1,8,0),
@@ -653,11 +669,45 @@ namespace OrtakChat {
       expireTimer.Start();
     }
   }
+  void AnimateCard(Border card,bool leaving){
+    string mode=leaving?panel.exit:panel.entrance;
+    void Remove(){
+      Chat.Children.Remove(card);
+      if(Chat.Children.Count==0&&PinBar.Visibility!=Visibility.Visible)Welcome.Visibility=Visibility.Visible;
+    }
+    if(!panel.motion||mode=="none"||!SystemParameters.ClientAreaAnimation){
+      if(leaving)Remove();
+      return;
+    }
+    var duration=TimeSpan.FromMilliseconds(leaving?190:215);
+    var opacity=new DoubleAnimation(leaving?1:0,leaving?0:1,duration);
+    if(leaving){card.IsHitTestVisible=false;opacity.Completed+=(s,e)=>Remove();}
+    card.BeginAnimation(OpacityProperty,opacity);
+    var easing=new QuadraticEase{EasingMode=leaving?EasingMode.EaseIn:EasingMode.EaseOut};
+    if(mode=="pop"){
+      var scale=new ScaleTransform();
+      card.RenderTransformOrigin=new Point(.5,.5);
+      card.RenderTransform=scale;
+      var a=new DoubleAnimation(leaving?1:.78,leaving?.78:1,duration){EasingFunction=easing};
+      scale.BeginAnimation(ScaleTransform.ScaleXProperty,a);
+      scale.BeginAnimation(ScaleTransform.ScaleYProperty,a);
+    }else if(mode!="fade"){
+      var move=new TranslateTransform();
+      card.RenderTransform=move;
+      double d=mode=="drop"?22:mode=="slide"?36:-22;
+      move.BeginAnimation(mode=="slide"?TranslateTransform.XProperty:TranslateTransform.YProperty,
+        new DoubleAnimation(leaving?0:-d,leaving?d:0,duration){EasingFunction=easing});
+    }
+  }
   void Append(IEnumerable<ChatRow> inputRows) {
     long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     int limit=Math.Max(4,Math.Min(50,panel.limit));
     var show=inputRows.Where(m=>!IsPinned(m)&&(panel.source=="all"||panel.source==m.platform)&&(panel.gifts||m.kind!="gift")&&(panel.media||!string.IsNullOrEmpty(m.text))&&(localFilter=="all"||(localFilter=="gifts"&&m.kind=="gift")||(localFilter=="mentions"&&!string.IsNullOrEmpty(m.text)&&MentionRx.IsMatch(m.text)))&&Expiry(m)>now).ToArray();
-    for(int i=Math.Max(0,show.Length-limit);i<show.Length;i++) Chat.Children.Add(Card(show[i]));
+    for(int i=Math.Max(0,show.Length-limit);i<show.Length;i++){
+      var card=Card(show[i]);
+      Chat.Children.Add(card);
+      if(!ReferenceEquals(inputRows,rows))AnimateCard(card,false);
+    }
     if(Chat.Children.Count>limit)Chat.Children.RemoveRange(0,Chat.Children.Count-limit);
     Welcome.Visibility=Chat.Children.Count==0&&PinBar.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
     Scroll.ScrollToEnd();
@@ -678,6 +728,7 @@ namespace OrtakChat {
     var pin=pinnedRow;
     bool show=pin!=null&&(panel.source=="all"||panel.source==pin.platform)&&(panel.gifts||pin.kind!="gift");
     PinBar.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+    PinTitle.FontSize=panel.nameSize>0?panel.nameSize:12;
     PinTitle.Text=show?"📌 SABİTLENDİ   ·   "+pin.user:"";
     PinText.Text=show?(string.IsNullOrEmpty(pin.text)?"[Medya]":pin.text):"";
     PinText.FontSize=Math.Min(22,panel.size);
@@ -701,6 +752,30 @@ namespace OrtakChat {
     Detach.Visibility=room==null?Visibility.Collapsed:Visibility.Visible;
   }
   void Notify(string t){toast.Stop();Info.Text=t;toast.Start();}
+  void ToggleComposer(object s,RoutedEventArgs e){
+    Composer.Visibility=Composer.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;
+    if(Composer.Visibility==Visibility.Visible){
+      PostStatus.Text=room==null?"Önce Lumni’den yayın odanı aç.":"";
+      Draft.Focus();
+    }
+  }
+  async void PostChat(object s,RoutedEventArgs e){
+    string message=Draft.Text.Trim();
+    if(message.Length==0||!PostBtn.IsEnabled)return;
+    PostBtn.IsEnabled=false;Draft.IsReadOnly=true;
+    PostStatus.Text="Sohbet alanı kontrol ediliyor…";
+    try{
+      string result=room==null?"room":await room.SendChatAsync(message);
+      if(result=="clicked"){
+        Draft.Clear();
+        PostStatus.Text="Gönder düğmesine basıldı. Teslimi yayın sohbetinden kontrol et.";
+      }else if(result=="room")PostStatus.Text="Lumni’de yayın odana gir ve sohbetin bağlanmasını bekle.";
+      else if(result=="draft")PostStatus.Text="Lumni’de yazılı bir taslak var. Önce onu kontrol et.";
+      else if(result=="length")PostStatus.Text="Mesaj Lumni sınırını aşıyor. Kısaltıp tekrar dene.";
+      else PostStatus.Text="Gönderilemedi. Lumni penceresindeki mesaj alanını kontrol et.";
+    }catch{PostStatus.Text="Gönderim doğrulanamadı. Tekrar denemeden önce odayı kontrol et.";}
+    finally{PostBtn.IsEnabled=true;Draft.IsReadOnly=false;}
+  }
   void OpenRoom(object s,RoutedEventArgs e){
     if(room==null){
       room=new RoomWindow(this);room.Show();Send(new{type="room",value="open"});room.Begin();

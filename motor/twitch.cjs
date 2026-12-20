@@ -213,7 +213,7 @@ function build7tvUrl(host) {
   return pick?.name ? `${base}/${pick.name}` : '';
 }
 
-function init(push, report, onAvatar) {
+function init(push, report, onAvatar, remove) {
   const wanted = new Set();
   const channelStatus = new Map();
   const channelEmotes = new Map(); // channel -> Map(code -> url)
@@ -347,6 +347,8 @@ function init(push, report, onAvatar) {
         if (parsed.command === 'ROOMSTATE' && wanted.has(parsed.channel)) {
           setStatus(parsed.channel, 'live');
           if (parsed.tags['room-id']) loadChannelEmotes(parsed.channel, parsed.tags['room-id']);
+        } else if(parsed.command==='CLEARMSG'&&wanted.has(parsed.channel)&&parsed.tags['target-msg-id']){
+          remove?.('tw-'+parsed.tags['target-msg-id']);
         } else if ((parsed.command === 'PRIVMSG' || parsed.command === 'USERNOTICE') && wanted.has(parsed.channel)) {
           setStatus(parsed.channel, 'live');
           const dict = channelEmotes.get(parsed.channel) || globalEmotes;

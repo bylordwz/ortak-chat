@@ -205,7 +205,7 @@ function parseAction(action, target) {
   return null;
 }
 
-function init(push, report) {
+function init(push, report, remove) {
   const rooms = new Map();
 
   function schedule(target, room, delay) {
@@ -296,6 +296,8 @@ function init(push, report) {
         } else {
           for (const a of actions) {
             const parsed = parseAction(a, target);
+            const deleted=a?.markChatItemAsDeletedAction?.targetItemId||a?.removeChatItemAction?.targetItemId;
+            if(deleted)remove?.('yt-'+deleted);
             if (parsed && (!parsed.id || !seenInit.has(parsed.id))) push({...parsed,channel:target});
           }
         }

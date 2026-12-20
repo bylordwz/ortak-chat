@@ -56,8 +56,18 @@
     </ScrollViewer>
    </Grid>
    <Border x:Name="Footer" Grid.Row="2" Background="#F314191F" Padding="10,5,14,5" CornerRadius="0,0,12,12" MouseLeftButtonDown="Drag">
+    <StackPanel>
+     <StackPanel x:Name="Composer" Visibility="Collapsed" Margin="0,0,0,7">
+      <TextBlock Text="Lumni · Açık yayın odasına, oturumdaki hesabınla yaz" FontSize="11" Foreground="#86F5CD" Margin="0,0,0,4"/>
+      <DockPanel>
+       <Button DockPanel.Dock="Right" x:Name="PostBtn" Content="Gönder" Padding="9,4" Click="PostChat"/>
+       <TextBox x:Name="Draft" MaxLength="300" Padding="6,4" Foreground="White" Background="#212937" BorderBrush="#45576C"/>
+      </DockPanel>
+      <TextBlock Name="PostStatus" FontSize="11" Foreground="#FFD18B" TextWrapping="Wrap"/>
+     </StackPanel>
     <DockPanel LastChildFill="True">
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Content="Yaz" Padding="6,3" FontSize="11" Click="ToggleComposer" ToolTip="Lumni yayın sohbetine yaz"/>
       <Button Content="Hediyeler ✓" x:Name="GiftBtn" Padding="6,3" FontSize="11" Click="ToggleGifts" ToolTip="Okuma panelinde hediyeleri göster veya gizle"/>
       <Button Content="Tümü" x:Name="FilterBtn" Padding="6,3" FontSize="11" Click="CycleFilter" ToolTip="Okuma paneli hızlı filtresi (Tümü / @Etiket / Hediye)"/>
       <Button Content="Ayır" x:Name="Detach" Padding="6,3" FontSize="11" Visibility="Collapsed" Click="Disconnect" ToolTip="Lumni bağlantısını kapat ve belleği boşalt"/>
@@ -65,6 +75,7 @@
      </StackPanel>
      <TextBlock VerticalAlignment="Center" x:Name="Info" Foreground="#B8C6D5" FontSize="11" Text="Hazırlanıyor…" TextTrimming="CharacterEllipsis" />
     </DockPanel>
+    </StackPanel>
    </Border>
   </Grid>
  </Border>

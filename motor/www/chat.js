@@ -74,12 +74,13 @@
     return wrap;
   }
   if(m.mediaPending){
-    return el('div','media-loading',m.mediaKind==='gif'?'GIF yükleniyor…':'Resim yükleniyor…');
+    return el('div','media-loading',m.mediaKind==='gif'?'GIF yÃ¼kleniyorâ€¦':'Resim yÃ¼kleniyorâ€¦');
   }
   return null;
  }
  function row(m,c,fresh,onMediaLoad) {
   const a=el('article','row '+(clsMap[m.platform]||'lm')+(m.kind==='gift'?' gift':'')+(fresh&&c.motion?' fresh':''));
+  a.dataset.enter=c.entrance||'rise';
   if(c.avatar) {
     const ch=(Array.from(m.user||'?')[0]||'?').toLocaleUpperCase('tr');
     const portrait=el('span','avatar',ch);
@@ -87,6 +88,11 @@
       const img=el('img',''); img.alt='';img.referrerPolicy='no-referrer';img.decoding='async';
       img.onload=()=>{if(img.naturalWidth>0&&img.naturalHeight>0)portrait.replaceChildren(img);};
       img.src=m.avatar;
+    }
+    if(c.avatarSize){
+      const px=Math.max(16,c.avatarSize);
+      portrait.style.width=portrait.style.height=px+'px';
+      portrait.style.fontSize=Math.round(px*.46)+'px';
     }
     a.append(portrait);
   }
@@ -97,15 +103,16 @@
   mark.setAttribute('fill','currentColor');mark.setAttribute('fill-rule','evenodd');mark.setAttribute('d',icons[m.platform]||icons.lumni);logo.append(mark);
   by.append(logo,el('bdi','name',m.user));
   if(c.badges && Array.isArray(m.tags))for(const t of m.tags)if(t)by.append(el('span','tag',t));
-  if(c.badges && m.level>0)by.append(el('span','label','★ '+m.level));
+  if(c.badges && m.level>0)by.append(el('span','label','â˜… '+m.level));
   if(c.badges && m.mod)by.append(el('span','label','MOD'));
   if(c.timestamps){
     const stamp=m.ts?new Date(m.ts).toLocaleTimeString('tr-TR',{hour:'2-digit',minute:'2-digit'}):'21:45';
     by.append(el('span','time',stamp));
   }
+  if(c.nameSize)by.querySelector('.name').style.fontSize=Math.max(10,c.nameSize)+'px';
   body.append(by);
   if(m.text){
-    const text=el('div','comment');text.dir='auto';const count=m.kind==='gift'&&m.giftCount?'×'+m.giftCount:'';
+    const text=el('div','comment');text.dir='auto';const count=m.kind==='gift'&&m.giftCount?'Ã—'+m.giftCount:'';
     appendTaggedText(text,count?m.text.slice(0,-count.length):m.text,m.emotes,c.media!==false,onMediaLoad);
     if(count)text.append(el('strong','gift-total',count));
     body.append(text);
@@ -126,7 +133,7 @@
     if(!cfg||cfg.pins===false||!pin||(cfg.source!=='all'&&pin.platform!==cfg.source)||(!cfg.gifts&&pin.kind==='gift')||(!cfg.media&&!pin.text))return;
     pinNode=row(pin,cfg,false,scheduleFit);
     pinNode.classList.add('pinned');
-    pinNode.querySelector('.copy').prepend(el('div','pin-label','📌 SABİTLENDİ'));
+    pinNode.querySelector('.copy').prepend(el('div','pin-label','ğŸ“Œ SABÄ°TLENDÄ°'));
     if(opts.onSelect){pinNode.classList.add('selectable');pinNode.onclick=()=>opts.onSelect(pin);}
     container.prepend(pinNode);
   }
@@ -169,7 +176,7 @@
         const n=row(m,cfg,freshSet?.has(m),scheduleFit);
         if(typeof opts.onSelect==='function' && !m.demo && m.id){
           n.classList.add('selectable');
-          n.title='Ekrana sabitlemek için tıkla';
+          n.title='Ekrana sabitlemek iÃ§in tÄ±kla';
           n.onclick=()=>opts.onSelect(m);
         }
         nodes.set(m,n);container.append(n);
@@ -199,10 +206,34 @@
     },
     replace(list){rows=list.slice(-50);draw();},
     add(list){rows=rows.concat(list).slice(-50);draw(list);},
-    patchMedia(id,media,mediaKind){
+    remove(platform,id){
+      const matches=m=>m.id===id&&m.platform===platform;
+      rows=rows.filter(m=>!matches(m));
+      function refresh(){
+        draw();
+        // Removing a row can bring an older message back at the top.
+        for(const m of rows){const node=nodes.get(m);if(node)container.append(node);}
+        fit();
+      }
+      for(const [m,node] of nodes){
+        if(!matches(m))continue;
+        nodes.delete(m);
+        if(cfg.motion&&cfg.exit!=='none'&&!matchMedia('(prefers-reduced-motion: reduce)').matches){
+          const move={drop:'translateY(24px)',rise:'translateY(-24px)',slide:'translateX(44px)',pop:'scale(.76)',fade:'none'}[cfg.exit]||'none';
+          node.style.pointerEvents='none';
+          node.classList.remove('fresh');
+          const finish=()=>{if(node.parentNode===container){node.remove();refresh();}};
+          node.animate([{opacity:1,transform:'none'},{opacity:0,transform:move}],{duration:210,easing:'ease-in',fill:'forwards'}).finished.then(finish,finish);
+          setTimeout(finish,260);
+        }else{node.remove();refresh();}
+        return;
+      }
+      refresh();
+    },
+    patchMedia(id,media,mediaKind,platform){
       if(!id)return;
       for(const m of rows){
-        if(m.id!==id)continue;
+        if(m.id!==id||(platform&&m.platform!==platform))continue;
         m.media=media;m.mediaKind=mediaKind;m.mediaPending=false;
         const elNode=nodes.get(m);
         if(elNode&&cfg&&cfg.media!==false){
@@ -272,7 +303,8 @@
     case 'gift-update':stream.updateGift(msg.value);break;
     case 'highlight':stream.setHighlight(msg.value);break;
     case 'rows':stream.add(msg.value);break;
-    case 'media':stream.patchMedia(msg.id,msg.media,msg.mediaKind);break;
+    case 'delete':stream.remove(msg.platform,msg.id);break;
+    case 'media':stream.patchMedia(msg.id,msg.media,msg.mediaKind,msg.platform);break;
     case 'avatar':stream.patchAvatar(msg.id,msg.avatar);break;
     case 'reset':stream.replace(msg.value);break;
     case 'clear':stream.setHighlight(null);stream.replace([]);break;

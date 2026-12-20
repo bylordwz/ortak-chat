@@ -30,7 +30,18 @@ body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw
 .row .media-img {display:block;max-width:100%;max-height:172px;border-radius:.52em;object-fit:contain;background:#00000018}
 .row .media-loading {margin-top:.25em;font-size:.76em;opacity:.68;font-style:italic}
 .stream.bold-text .comment {font-weight:700}
-.row.fresh {animation:newrow .2s ease-out both}
+
+@media(prefers-reduced-motion:no-preference){
+ .row.fresh:not([data-enter=none]){animation:newrow .2s ease-out both}
+ .row.fresh[data-enter=drop]{animation-name:chatDrop}
+ .row.fresh[data-enter=slide]{animation-name:chatSlide}
+ .row.fresh[data-enter=pop]{animation:chatPop .26s cubic-bezier(.2,.95,.42,1.4) both}
+ .row.fresh[data-enter=fade]{animation-name:chatFade}
+}
+@keyframes chatDrop{from{opacity:0;transform:translateY(-1.1em)}to{opacity:1;transform:none}}
+@keyframes chatSlide{from{opacity:0;transform:translateX(-2em)}to{opacity:1;transform:none}}
+@keyframes chatPop{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes chatFade{from{opacity:0}to{opacity:1}}
 @keyframes newrow {from {opacity:0;transform:translateY(.45em)}to {opacity:1;transform:none}}
 .stream[data-theme=neon] .row {--surface:12,7,30;--accent:#fc88df;border:1px solid var(--accent);border-left-width:.22em;box-shadow:0 0 .44em #ed51ed36,inset 0 0 .85em #de65ff10;border-radius:.15em .7em .15em .7em}
 .stream[data-theme=neon] .tt {--accent:#53f5ff}

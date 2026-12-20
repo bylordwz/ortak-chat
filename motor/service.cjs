@@ -6,6 +6,7 @@ const crypto = require('node:crypto');
 const readline = require('node:readline');
 const { normalizeTarget: normalizeYouTube } = require('./youtube.cjs');
 const { normalizeChannel: normalizeTwitch } = require('./twitch.cjs');
+const previews=require('./previews.cjs');
 const root = path.join(__dirname,'www');
 const port = 4850;
 const address = '127.0.0.1';
@@ -14,13 +15,14 @@ const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homed
 const file = path.join(configDir, 'tercihler.json');
 const mediaToken = crypto.randomBytes(16).toString('hex');
 const platforms = ['lumni','tiktok','kick','youtube','twitch'];
-const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, firstMsgHighlight:true, hideCommands:false, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
-const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
+const defaults = {width:460, height:720, theme:'gece', avatarSize:0, nameSize:0, entrance:'rise', exit:'fade', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:true, linkPreviews:true, firstMsgHighlight:true, hideCommands:false, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
+const panelDefaults = {motion:true, theme:'gece', avatarSize:0, nameSize:0, entrance:'rise', exit:'fade', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
 const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel','hale','balon','arena','inci','bilet','kadife','serit','cizgi'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
-const options = {theme:themes, font:fonts, source:['all',...platforms], ttsMode:['off','gifts','mentions','all']};
-const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
-const panelRange = {size:[11,36], opacity:[0,100], bgOpacity:[0,100], limit:[4,50], duration:[0,180]};
+const effects=['rise','drop','slide','pop','fade','none'];
+const options = {entrance:effects,exit:effects,theme:themes, font:fonts, source:['all',...platforms], ttsMode:['off','gifts','mentions','all']};
+const range = {width:[160,3840], height:[80,2160], avatarSize:[0,80],nameSize:[0,38],size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
+const panelRange = {avatarSize:[0,80],nameSize:[0,38],size:[11,36], opacity:[0,100], bgOpacity:[0,100], limit:[4,50], duration:[0,180]};
 function cleanKickSlug(raw) {
   let s = String(raw || '').trim();
   if (!s) return '';
@@ -48,7 +50,7 @@ function cleanPanel(raw) {
   if (!raw || typeof raw!=='object') return out;
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
   for (const [k,[min,max]] of Object.entries(panelRange)) if (Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
-  for (const k of ['avatar','badges','gifts','media','bold','timestamps']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  for (const k of ['avatar','badges','gifts','media','bold','timestamps','motion']) if (typeof raw[k]==='boolean') out[k]=raw[k];
   return out;
 }
 function clean(raw) {
@@ -56,7 +58,7 @@ function clean(raw) {
   if (!raw || typeof raw!=='object') return out;
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
   for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
-  for (const k of ['avatar','badges','gifts','media','motion','firstMsgHighlight','hideCommands']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  for (const k of ['avatar','badges','gifts','media','motion','linkPreviews','firstMsgHighlight','hideCommands']) if (typeof raw[k]==='boolean') out[k]=raw[k];
   if (typeof raw.blockedWords==='string') out.blockedWords=cleanCsv(raw.blockedWords);
   if (typeof raw.blockedUsers==='string') out.blockedUsers=cleanCsv(raw.blockedUsers);
   if (typeof raw.customCss==='string') out.customCss=cleanCss(raw.customCss);
@@ -84,7 +86,7 @@ const giftChanges = new Set();
 const combos = new Map();
 const comboWindow = 10000;
 function queueBatch(){
-  if (!batchTimer) batchTimer=setTimeout(flush,90);
+  if (!batchTimer) batchTimer=setTimeout(flush,8);
 }
 function moveLast(list,row){
   const i=list.indexOf(row);
@@ -164,7 +166,8 @@ function summary(row){
   if(!row)return null;
   if(!deskIds.has(row))deskIds.set(row,crypto.randomUUID());
   const {user,platform,kind,text,ts}=row;
-  return {key:deskIds.get(row),user,platform,kind,text,ts};
+  const media=row.media?.startsWith('/media/')?row.media:'';
+  return {key:deskIds.get(row),user,platform,kind,text,ts,media};
 }
 function deskState(){
   return {type:'snapshot',rows:recent.map(summary),queue:lineup.map(summary),pin:summary(highlighted)};
@@ -183,6 +186,7 @@ function manage({action,key}){
   const row=lineup.find(r=>summary(r).key===key)||recent.find(r=>summary(r).key===key);
   if(!row)return false;
   switch(action){
+    case 'hide':removeMessage(row.platform,row.id);return true;
     case 'add':
       if(lineup.includes(row))return true;
       if(lineup.length>=20)return false;
@@ -326,6 +330,7 @@ function handlePollVote(row) {
 }
 function push(data,pinOnly=false) {
   if(!data || !platforms.includes(data.platform)) return;
+  if(data.kind==='delete'&&!pinOnly)return removeMessage(data.platform,data.id);
   if(!['chat','gift','test'].includes(data.kind)) return;
   let message=text(data.text,500);
   if(settings.hideCommands&&data.kind==='chat'&&/^![^!\s]/u.test(message))return;
@@ -374,9 +379,44 @@ function push(data,pinOnly=false) {
   if(pinOnly)return row;
   if(row.kind==='gift' && mergeGift(row,data))return;
   pending.push(row);
+  if(settings.linkPreviews&&(settings.media||settings.panel.media)&&row.kind==='chat'&&!media&&!mediaPending){
+    const link=previews.find(message);
+    if(link){
+      row.mediaPending=true;
+      row.mediaKind=link.includes('tenor.com/')?'gif':'image';
+      previews.preview(link).then(result=>{
+        if(!pending.includes(row)&&!recent.includes(row)&&!lineup.includes(row)&&highlighted!==row)return;
+        row.mediaPending=false;
+        if(result&&settings.linkPreviews){
+          row.media=putMedia(crypto.randomUUID(),result.mime,result.buf);
+          row.mediaKind=result.kind;
+        }
+        if(!pending.includes(row)&&row.media)deskSend({type:'preview',row:summary(row)});
+        if(!pending.includes(row))broadcast({type:'media',id:row.id,platform:row.platform,media:row.media,mediaKind:row.mediaKind});
+        if(highlighted===row)broadcast({type:'highlight',value:row});
+      });
+    }
+  }
   if (pending.length>50) pending.shift();
   queueBatch();
   handlePollVote(row);
+}
+function removeMessage(platform,id){
+  if(!platforms.includes(platform)||typeof id!=='string'||!id)return;
+  const hit=r=>r&&r.platform===platform&&r.id===id;
+  const removed=new Set([...recent,...pending,...lineup,highlighted].filter(hit));
+  if(!removed.size)return;
+  for(const r of removed)giftChanges.delete(r);
+  for(const [k,v] of combos)if(removed.has(v.row))combos.delete(k);
+  const keep=r=>!removed.has(r);
+  history=history.filter(keep);
+  pending=pending.filter(keep);
+  recent=recent.filter(keep);
+  lineup=lineup.filter(keep);
+  if(hit(highlighted))showPin(null);
+  deskSend({type:'remove',keys:[...removed].map(r=>summary(r).key)});
+  broadcast({type:'delete',platform,id});
+  if(mobile)mobile.publish({type:'reset',value:history});
 }
 function clear() {
   clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;nativePin=false;giftChanges.clear();combos.clear();
@@ -449,7 +489,7 @@ function syncYouTube() {
       ytConnector=require('./youtube.cjs').init(push,(account,mode)=>{
         if(!settings.youtube.includes(account))return;
         if(youtube[account]!==mode) {youtube[account]=mode;status();}
-      });
+      },id=>removeMessage('youtube',id));
     } catch {for(const a of settings.youtube) youtube[a]='error';}
   }
   for(const a of Object.keys(youtube)) if(!settings.youtube.includes(a)) delete youtube[a];
@@ -462,7 +502,7 @@ function syncTwitch() {
       twConnector=require('./twitch.cjs').init(push,(account,mode)=>{
         if(!settings.twitch.includes(account))return;
         if(twitch[account]!==mode) {twitch[account]=mode;status();}
-      },(msgId,avatarUrl)=>attachAvatar(msgId,avatarUrl,'','twitch'));
+      },(msgId,avatarUrl)=>attachAvatar(msgId,avatarUrl,'','twitch'),id=>removeMessage('twitch',id));
     } catch {for(const a of settings.twitch) twitch[a]='error';}
   }
   for(const a of Object.keys(twitch)) if(!settings.twitch.includes(a)) delete twitch[a];
@@ -630,6 +670,7 @@ input.on('line',line=>{
   if(line.length>100000)return;
   try {
     const cmd=JSON.parse(line);
+    if(cmd.type==='delete')removeMessage(cmd.platform,cmd.id);
     if(cmd.type==='clear') clear();
     if(cmd.type==='highlight') setHighlight(cmd);
     if(cmd.type==='lumni-pin')setLumniPin(cmd.row);

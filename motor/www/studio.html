@@ -55,6 +55,8 @@
 <label for="font">Yazı tipi<select id="font"><option value="default">Tema varsayılanı</option><option value="segoe">Segoe UI</option><option value="arial">Arial</option><option value="verdana">Verdana</option><option value="trebuchet">Trebuchet MS</option><option value="tahoma">Tahoma</option><option value="georgia">Georgia</option><option value="consolas">Consolas</option></select></label>
 </div>
 <div class="ranges">
+<label>Profil boyutu<output for="avatarSize"></output><input id="avatarSize" type="range" min="15" max="80"></label>
+<label>İsim boyutu<output for="nameSize"></output><input id="nameSize" type="range" min="9" max="38"></label>
 <label>Yazı boyutu<output for="size"></output><input id="size" type="range" min="13" max="34"></label>
 <label>Mesaj opaklığı<output for="opacity"></output><input id="opacity" type="range" min="0" max="100"></label>
 <label>Mesaj sınırı<output for="limit"></output><input id="limit" type="range" min="1" max="16"></label>
@@ -64,15 +66,21 @@
 <div class="toggles">
 <label>Profil fotoğrafları<input id="avatar" type="checkbox"></label><label>GIF ve resimler<input id="media" type="checkbox"></label>
 <label>Rozetler<input id="badges" type="checkbox"></label><label>Hediyeleri göster<input id="gifts" type="checkbox"></label>
-<label id="motionWrap">Giriş animasyonu<input id="motion" type="checkbox"></label>
+<label id="motionWrap">Animasyonlar<input id="motion" type="checkbox"></label>
 <label id="boldWrap" hidden>Kalın yazı<input id="bold" type="checkbox"></label><label id="timestampsWrap" hidden>Saat göster<input id="timestamps" type="checkbox"></label>
 <label id="firstMsgWrap">İlk mesaj etiketi<input id="firstMsgHighlight" type="checkbox"></label>
 </div>
+<div class="filters">
+<label>Mesaj girişi<select id="entrance"><option value="rise">Yukarı kay</option><option value="drop">Aşağı düş</option><option value="slide">Yana kay</option><option value="pop">Yakınlaş</option><option value="fade">Solma</option><option value="none">Kapalı</option></select></label>
+<label>Mesaj silinince<select id="exit"><option value="rise">Yukarı kay</option><option value="drop">Aşağı düş</option><option value="slide">Yana kay</option><option value="pop">Küçül</option><option value="fade">Solma</option><option value="none">Kapalı</option></select></label>
+</div>
+<button class="link" id="tryMotion">Animasyonları örnek mesajla dene</button>
 <details class="adv" id="advBox">
 <summary>Gelişmiş · Hazır profiller, TTS, filtre ve özel CSS</summary>
 <div class="adv-body">
 <div class="presets"><button type="button" id="presetDefault">Varsayılan</button><button type="button" id="presetFps">FPS Minimal</button><button type="button" id="presetBig">Büyük Sohbet</button><button type="button" id="presetQuiet">Sakin Akış</button><button type="button" id="presetVertical">Dikey Yayın</button></div>
 <label for="ttsMode">Sesli okuma (TTS · Masaüstü)<select id="ttsMode"><option value="off">Kapalı</option><option value="gifts">Yalnızca hediyeler ve Super Chat</option><option value="mentions">Yalnızca @etiketler</option><option value="all">Tüm yeni mesajlar</option></select></label>
+<label class="commands"><input type="checkbox" id="linkPreviews"> Tenor ve Hızlı Resim bağlantılarını önizle (tüm ekranlar)</label>
 <label class="commands"><input type="checkbox" id="hideCommands"> !komut mesajlarını tüm ekranlarda gizle</label>
 <label for="blockedUsers">Bot / Kullanıcı gizle (virgülle ayır)<input id="blockedUsers" placeholder="Nightbot, StreamElements, Fossabot" autocomplete="off" spellcheck="false" maxlength="500"></label>
 <label for="blockedWords">Yasaklı kelimeler (virgülle ayır)<input id="blockedWords" placeholder="spam, link..." autocomplete="off" spellcheck="false" maxlength="500"></label>

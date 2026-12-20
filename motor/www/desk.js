@@ -40,6 +40,13 @@ function copy(row){
  const text=element('div',row.text||'Medya mesajı');
  text.dir='auto';
  card.append(who,text);
+ if(row.media){
+  const image=element('img','');
+  image.alt='Görsel önizlemesi';image.loading='lazy';
+  image.onerror=()=>image.remove();
+  image.src=row.media;
+  card.append(image);
+ }
  return card;
 }
 function card(row,inQueue,added){
@@ -52,6 +59,12 @@ function card(row,inQueue,added){
  const show=element('button',pin?.key===row.key?'Kaldır':'Sabitle');
  show.onclick=()=>act(pin?.key===row.key?'unpin':'show',row.key);
  tools.append(add,show);
+ if(!inQueue){
+  const hide=element('button','Gizle');
+  hide.title='Sadece Ortak Chat ve yayından kaldır';
+  hide.onclick=()=>act('hide',row.key);
+  tools.append(hide);
+ }
  node.append(copy(row),tools);
  return node;
 }
@@ -62,7 +75,7 @@ function list(root,items,empty,inQueue=false){
  let cursor=root.firstChild;
  for(const r of items){
   const added=keys.has(r.key);
-  const state=JSON.stringify([r.text,added,pin?.key===r.key]);
+  const state=JSON.stringify([r.text,r.media,added,pin?.key===r.key]);
   let n=old.get(r.key);
   if(!n||n.dataset.state!==state){
    n=card(r,inQueue,added);
@@ -126,10 +139,17 @@ stream.onmessage=({data})=>{
    rows=rows.concat(m.rows).slice(-200);
    if(paused)unread+=m.rows.length;
    break;
+  case 'preview':
   case 'gift':
    rows=rows.map(r=>r.key===m.row.key?m.row:r);
    queue=queue.map(r=>r.key===m.row.key?m.row:r);
    break;
+  case 'remove':{
+   const keep=r=>!m.keys.includes(r.key);
+   rows=rows.filter(keep);queue=queue.filter(keep);
+   if(paused)paused=paused.filter(keep);
+   break;
+  }
   case 'queue':queue=m.queue;break;
   case 'pin':pin=m.pin;break;
  }

@@ -1,4 +1,4 @@
-ORTAK CHAT 2.10.0  |  Windows x64
+ORTAK CHAT 2.11.0  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -31,6 +31,39 @@ Sohbet boşsa OBS görüntüsü tamamen şeffaftır. Stüdyodaki Örnek sekmesi
 yayını etkilemez. OBS'ye test gönder düğmesi tarayıcı kaynağına 8 saniye
 boyunca bir test mesajı ekler. Yayında kullanırsan izleyiciler de görür.
 Bu düğme yayın platformlarına mesaj göndermez.
+
+YENİ ÖZELLİKLER
+
+OBS ve tema → Görünüm bölümünde profil, isim ve mesaj boyutlarını
+ayrı ayarla. Profil ve isim kaydırıcılarını en sola götürünce tema
+boyutu kullanılır. OBS yayını ile Okuma paneli ayrı ayarları saklar.
+Animasyonlar seçeneğini açıp giriş ve silinme efektlerini ayrı seç.
+Sohbeti yönet → Gizle, mesajı Ortak Chat ve yayından kaldırır.
+Kaynak platformdaki mesajı silmez. Platformdan silinen bir mesaj için
+otomatik kaldırma, desteklenen silme olayı ve eşleşen mesaj kimliği gerektirir.
+Twitch, YouTube, Kick ve Lumni olayları işlenir. TikTok için Gizle kullan.
+
+Tenor ve Hızlı Resim HTTPS bağlantıları için mesaj başına bir önizleme
+oluşturulur. Mesaj beklemeden görünür, resim veya GIF sonra eklenir.
+Desteklenen örnek adres biçimleri
+- https://tenor.com/view/…
+- https://media.tenor.com/…/ornek.gif
+- https://hizliresim.com/…
+- https://i.hizliresim.com/…jpg
+
+Gelişmiş bölümünden bağlantı önizlemelerini tüm ekranlar için kapatabilirsin.
+GIF ve resimler seçeneği her ekran için ayrıdır. Önizleme açıksa sunucu
+görsel barındıran siteye bağlanır ve site IP adresini görebilir.
+Uygulama bağlantıyı tarayıcıda açmaz. Adres ve dosya türünü kontrol eder,
+6 MiB üzerindeki dosyaları reddeder ve görseli yeniden kodlar. Bu bir
+antivirüs ya da içerik denetimi değildir. Tanınmayan veya reddedilen
+bağlantılar metin olarak kalır. Otomatik önizlemeyi yalnızca güvendiğin
+yayınlarda kullan.
+
+Lumni penceresinde hesabına giriş yapıp yayın odasını aç. Windows
+panelindeki Yaz düğmesine bas, mesajını yaz ve Gönder'i seç. Bu özellik
+deneyseldir. Açık odanın sohbet alanı ve gönder düğmesi tanınamazsa işlem
+durur. Gönderim sonucunu Lumni üzerinden kontrol et.
 
 SOHBET YÖNETİMİ
 

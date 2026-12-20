@@ -35,6 +35,7 @@ const list = [
 ];
 for (const [dir,meta] of Object.entries(packages)) {
   if(!dir||meta.dev)continue;
+  if(meta.optional&&!fs.existsSync(path.join(destination,dir)))continue;
   const id = dir.split('node_modules/').at(-1)+'@'+meta.version;
   const found = fs.readdirSync(path.join(destination,dir)).filter(f=>notice.test(f)).map(f=>dir+'/'+f);
   const paths = [...found,...(additions[id]||[]).map(f=>'lisanslar/'+f)];
