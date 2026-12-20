@@ -296,7 +296,7 @@ function init(push, report) {
         } else {
           for (const a of actions) {
             const parsed = parseAction(a, target);
-            if (parsed && (!parsed.id || !seenInit.has(parsed.id))) push(parsed);
+            if (parsed && (!parsed.id || !seenInit.has(parsed.id))) push({...parsed,channel:target});
           }
         }
 

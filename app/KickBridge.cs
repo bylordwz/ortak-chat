@@ -481,7 +481,7 @@ namespace OrtakChat {
         Report("live");
       }
       if (frame.Rows.Count > 0) {
-        controller.Send(new { type = "kick", rows = frame.Rows });
+        controller.Send(new { type = "kick", channel = slug, rows = frame.Rows });
         if (frame.AvatarJobs.Count > 0) TriggerAvatars(frame.AvatarJobs);
       }
     } catch { }

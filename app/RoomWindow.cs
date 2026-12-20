@@ -89,6 +89,25 @@ namespace OrtakChat {
     return false;
   }
 
+  // The public channel pin is a separate snapshot. An empty list means unpin.
+  internal static bool TryPin(string json, out object row) {
+    row = null;
+    if (string.IsNullOrWhiteSpace(json) || json.Length > 32768) return false;
+    try {
+      var parser = new JavaScriptSerializer { RecursionLimit = 12, MaxJsonLength = 32768 };
+      if (!(parser.DeserializeObject(json) is object[] list)) return false;
+      if (list.Length == 0) return true;
+      if (list.Length != 1 || !(list[0] is Dictionary<string, object> d) ||
+          Value(d, "id").Length == 0 || Value(d, "display_name").Length == 0 ||
+          string.IsNullOrWhiteSpace(Value(d, "content"))) return false;
+      var rows = new List<object>();
+      Collect(d, rows, null, 0);
+      if (rows.Count != 1) return false;
+      row = rows[0];
+      return true;
+    } catch (ArgumentException) { return false; } catch (InvalidOperationException) { return false; }
+  }
+
   internal static void Collect(object obj, List<object> output, List<MediaJob> jobs, int depth) {
     if (depth > 12 || obj == null || output.Count >= 50) return;
     if (obj is Dictionary<string, object> d) {
@@ -101,13 +120,15 @@ namespace OrtakChat {
       if (type == "") type = Value(d, "kind");
       if (name.Length != 0) {
         string kind = "chat", text = "", mediaKind = "";
-        bool mediaPending = false;
+        bool mediaPending = false, hasTarget = false;
         string mediaId = Value(d, "medya_id");
         string mediaTur = Value(d, "medya_tur");
 
         if (type == "" || type == "message" || type == "chat") {
           text = Value(d, "content");
           var replyTo = Value(d, "reply_to_name");
+          if (replyTo.Length == 0 && (Value(d, "reply_to_id").Length > 0 || Value(d, "mention_user_id").Length > 0))
+            replyTo = Value(d, "hedef_ad");
           if (replyTo.Length == 0) replyTo = Value(d, "yanit_isim");
           if (replyTo.Length == 0) replyTo = Value(d, "reply_user");
           if (replyTo.Length == 0) replyTo = Value(d, "reply_display_name");
@@ -126,6 +147,7 @@ namespace OrtakChat {
             }
           }
           if (replyTo.Length > 0) {
+            hasTarget = true;
             var handle = replyTo.Trim().TrimStart('@').Replace(' ', '_');
             if (handle.Length > 0 && text.IndexOf("@" + handle, StringComparison.OrdinalIgnoreCase) < 0) {
               text = "@" + handle + (string.IsNullOrWhiteSpace(text) ? "" : " " + text);
@@ -154,8 +176,7 @@ namespace OrtakChat {
             text = "🎁 Zarf";
           } else {
             var label = type == "yumurta_verildi" ? "Yumurta" : GiftLabel(Value(d, "gift"));
-            var count = Value(d, "adet");
-            text = "🎁 " + label + (count != "" && count != "1" ? " ×" + count : "");
+            text = "🎁 " + label;
           }
         } else {
           return;
@@ -190,6 +211,10 @@ namespace OrtakChat {
           kind, id = safeId, text = Limit(text, 500), user = Limit(name, 50), level,
           avatar = Limit(avatar, 1499), mod = role == "5" || role == "10",
           tags = tags.ToArray(),
+          userId = kind == "gift" ? Limit(Value(d,"user_id"),128) : "",
+          hasTarget, replyId = Limit(Value(d,"reply_to_id"),256),
+          giftCount = Value(d,"adet"), comboId = Limit(Value(d,"kombo"),128),
+          comboTotal = Value(d,"kombo_toplam"),
           media = "", mediaKind, mediaPending
         });
         if (mediaPending && jobs != null && mediaId.Length > 0) {
@@ -498,7 +523,31 @@ namespace OrtakChat {
            string.Equals(host, "m.facebook.com", StringComparison.OrdinalIgnoreCase);
   }
 
+  int pinVersion;
+  async void OnPinResponse(object sender, CoreWebView2WebResourceResponseReceivedEventArgs e) {
+    try {
+      if (released || !IsLumniHost(view.Source) ||
+          !Uri.TryCreate(e.Request.Uri, UriKind.Absolute, out var uri) ||
+          uri.Scheme != "https" || !uri.AbsolutePath.EndsWith("/rpc/kanal_sabit_mesaji", StringComparison.Ordinal) ||
+          !(IsLumniHost(uri) || uri.Host.EndsWith(".supabase.co", StringComparison.OrdinalIgnoreCase)) ||
+          e.Request.Method != "POST" || e.Response.StatusCode != 200) return;
+      var version = ++pinVersion;
+      using (var body = await e.Response.GetContentAsync()) {
+        if (body == null || released || version != pinVersion) return;
+        using (var reader = new StreamReader(body, Encoding.UTF8)) {
+          var chars = new char[32769];
+          int n = await reader.ReadBlockAsync(chars, 0, chars.Length);
+          if (released || version != pinVersion || n >= chars.Length || !IsLumniHost(view.Source)) return;
+          if (RoomMessages.TryPin(new string(chars, 0, n), out var row))
+            controller.Send(new { type = "lumni-pin", row });
+        }
+      }
+    } catch (IOException) { } catch (InvalidOperationException) { } catch (System.Runtime.InteropServices.COMException) { }
+      catch (ArgumentException) { } catch (NotSupportedException) { } catch (OperationCanceledException) { }
+  }
+
   void ResetRoomTracking() {
+    pinVersion++;
     activeChannels.Clear();
     pendingLeaveRefs.Clear();
     hasMessages = false;
@@ -511,6 +560,7 @@ namespace OrtakChat {
     bool inRoom = hasHistoryLoad || activeChannels.Values.Any(set => set.Count > 0);
     string next = (inRoom && hasMessages) ? "live" : inRoom ? "room" : "open";
     if (next != lastSentState) {
+      if (next == "open") pinVersion++;
       lastSentState = next;
       controller.Send(new { type = "room", value = next });
     }
@@ -536,6 +586,7 @@ namespace OrtakChat {
       web.Settings.IsGeneralAutofillEnabled = false;
       web.IsMuted = true;
       web.WebMessageReceived += OnWebMessage;
+      web.WebResourceResponseReceived += OnPinResponse;
       web.NewWindowRequested += (s, e) => {
         e.Handled = true;
         if (Uri.TryCreate(e.Uri, UriKind.Absolute, out var u) && IsAllowedAuthHost(u)) web.Navigate(e.Uri);
@@ -693,7 +744,7 @@ namespace OrtakChat {
         hasMessages = true;
         if (!hasHistoryLoad && activeChannels.Count == 0) hasHistoryLoad = true;
         PushRoomState();
-        controller.Send(new { type = "lumni", rows = frame.Rows });
+        controller.Send(new { type = "lumni", channel = frame.Topic, rows = frame.Rows });
         if (frame.MediaJobs.Count > 0) TriggerMediaJobs(frame.MediaJobs);
       }
     } catch (ArgumentException) { } catch (InvalidOperationException) { } catch (FormatException) { } catch (KeyNotFoundException) { }
@@ -731,6 +782,7 @@ namespace OrtakChat {
 
   public void Release() {
     released = true;
+    try { if (view.CoreWebView2 != null) view.CoreWebView2.WebResourceResponseReceived -= OnPinResponse; } catch { }
     if (wsRecv != null) wsRecv.DevToolsProtocolEventReceived -= OnWsReceived;
     if (wsSent != null) wsSent.DevToolsProtocolEventReceived -= OnWsSent;
     if (wsClosed != null) wsClosed.DevToolsProtocolEventReceived -= OnWsClosed;

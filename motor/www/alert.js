@@ -37,34 +37,43 @@
     else stage.style.removeProperty('--font');
   }
 
-  function next() {
-    clearTimeout(timer);
-    if (!queue.length) { showing = false; stage.replaceChildren(); return; }
-    showing = true;
-    const item = queue.shift();
-    applyTheme();
-    stage.replaceChildren();
-    if (window.OrtakRender?.row) {
-      const card = window.OrtakRender.row(item, cfg, true);
-      card.classList.add('alert-card');
-      stage.append(card);
-      playChime();
-    }
-    timer = setTimeout(next, 4800);
+  let active=null;
+  function allowed(item){
+    return item&&cfg.gifts!==false&&query.get('gifts')!=='0'&&(!cfg.source||cfg.source==='all'||item.platform===cfg.source);
   }
-
+  function display(item,fresh){
+    clearTimeout(timer);
+    active=item;showing=!!item;
+    stage.replaceChildren();
+    if(!item)return;
+    applyTheme();
+    const card=window.OrtakRender.row(item,cfg,fresh);
+    card.classList.add('alert-card');
+    stage.append(card);
+    if(fresh)playChime();
+    timer=setTimeout(next,4800);
+  }
+  function next(){display(queue.shift(),true);}
+  function reset(){queue.length=0;display(null,false);}
   const ev = new EventSource('/events');
   ev.onmessage = ({ data }) => {
     const m = JSON.parse(data);
-    if (m.type === 'init') { cfg = m.style || cfg; applyTheme(); }
-    else if (m.type === 'style') { cfg = m.value || cfg; applyTheme(); }
-    else if (m.type === 'alert' && m.value) {
+    if(m.type==='init'||m.type==='style'){
+      cfg=(m.type==='init'?m.style:m.value)||cfg;
+      if(m.type==='init')reset();
+      for(let i=queue.length-1;i>=0;i--)if(!allowed(queue[i]))queue.splice(i,1);
+      if(active&&!allowed(active))next();
+      applyTheme();
+    }else if(m.type==='alert'&&allowed(m.value)){
       queue.push(m.value);
-      if (queue.length > 20) queue.shift();
-      if (!showing) next();
-    } else if (m.type === 'clear') {
-      queue.length = 0; clearTimeout(timer); showing = false; stage.replaceChildren();
-    }
+      if(queue.length>20)queue.shift();
+      if(!showing)next();
+    }else if(m.type==='gift-update'&&allowed(m.value)){
+      const same=r=>r&&r.platform===m.value.platform&&r.id===m.value.id;
+      const index=queue.findIndex(same);
+      if(index>=0)queue[index]=m.value;
+      else if(same(active))display(m.value,false);
+    }else if(m.type==='clear'||m.type==='reset')reset();
   };
-  ev.onerror = () => { queue.length = 0; clearTimeout(timer); showing = false; stage.replaceChildren(); };
+  ev.onerror=reset;
 })();

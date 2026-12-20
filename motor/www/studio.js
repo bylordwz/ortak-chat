@@ -1,6 +1,6 @@
 'use strict';
 const $=id=>document.getElementById(id);
-const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz'};
+const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz',aurora:'Aurora',lavanta:'Lavanta',okyanus:'Okyanus',piksel:'Piksel'};
 const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,firstMsgHighlight:true,source:'all',ttsMode:'off',blockedWords:'',blockedUsers:'',customCss:''};
 const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[
@@ -12,7 +12,7 @@ const samples=[
 ].map(([platform,user,text,level,mod,tags])=>({platform,user,text,level,mod,tags:tags||[],kind:'chat',demo:true}));
 const ranges=['size','opacity','limit','duration','bgOpacity'];
 const checks=['avatar','media','badges','gifts','motion','bold','timestamps','firstMsgHighlight'];
-let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[],twitch:[]},pollState={active:false,question:'',options:[],total:0},highlightedId='',connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
+let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[],twitch:[]},pollState={active:false,question:'',options:[],total:0},pin=null,connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
 let activeTarget=new URLSearchParams(location.search).get('tab')==='panel'?'panel':'obs';
 const current=()=>activeTarget==='panel'?panelConfig:config;
 const preview=makeStream($('preview'),{onSelect:async row=>{
@@ -39,6 +39,7 @@ function toast(t){
 }
 function show() {
  const list=demo?samples:live;
+ preview.setHighlight(demo?null:pin);
  preview.replace(list);
  $('real').classList.toggle('active',!demo);$('sample').classList.toggle('active',demo);
  const isPanel=activeTarget==='panel';
@@ -59,8 +60,8 @@ function paint(){
  $('motionWrap').hidden=isPanel;
  $('firstMsgWrap').hidden=isPanel;
  $('advBox').hidden=isPanel;
- $('clearHighlight').hidden=!highlightedId;
- $('demoHint').textContent=isPanel?'Bu ayarlar yalnızca masaüstü okuma panelini değiştirir.':'Canlı sekmesinde bir mesaja tıklayarak /highlight üzerinde vurgulayabilirsin.';
+ $('clearHighlight').hidden=!pin;
+ $('demoHint').textContent=isPanel?'Bu ayarlar yalnızca masaüstü okuma panelini değiştirir.':'Canlı sekmesinde bir mesaja tıklayarak sohbetin üstüne ve /highlight kaynağına sabitleyebilirsin.';
  $('size').min=isPanel?11:13;$('size').max=isPanel?36:34;
  $('limit').min=isPanel?4:1;$('limit').max=isPanel?50:16;
  for(const b of $('themes').children){
@@ -143,6 +144,8 @@ $('customCss').oninput=()=>change({customCss:$('customCss').value},'obs');
 $('presetDefault').onclick=()=>{change({theme:'gece',size:19,opacity:88,limit:7,duration:30,avatar:true,media:true,badges:true},'obs');toast('Varsayılan profil uygulandı.');};
 $('presetFps').onclick=()=>{change({theme:'sade',size:17,opacity:75,limit:5,duration:20,avatar:false,media:false,badges:true},'obs');toast('FPS Minimal profili uygulandı.');};
 $('presetBig').onclick=()=>{change({theme:'gece',size:25,opacity:94,limit:10,duration:60,avatar:true,media:true,badges:true},'obs');toast('Büyük Sohbet profili uygulandı.');};
+$('presetQuiet').onclick=()=>{change({theme:'okyanus',size:17,opacity:90,limit:5,duration:20,avatar:false,media:false,badges:false,gifts:false,motion:false},'obs');toast('Sakin Akış uygulandı. Hediyeler gizlendi.');};
+$('presetVertical').onclick=()=>{change({theme:'aurora',width:360,height:640,size:20,opacity:92,limit:6,duration:35,avatar:true,media:true,badges:true},'obs');toast('Dikey Yayın uygulandı. OBS ölçüsü 360 × 640.');};
 $('clearHighlight').onclick=async()=>{try{await post('/highlight',{});}catch{toast('Uygulama bağlı değil.');}};
 for(const btn of document.querySelectorAll('.extra-urls .chip')){
  btn.onclick=async()=>{
@@ -280,7 +283,7 @@ eventSource.onmessage=e=>{
  switch(m.type){
   case 'init':connected=true;accounts=normAccounts(m.accounts);state(m.state);live=m.rows;
     if(m.poll){pollState=m.poll;paintPoll();}
-    highlightedId=m.highlighted?.id||'';preview.setHighlight(highlightedId);
+    pin=m.highlighted||null;
     if(!dirty){
       config={...defaults,...m.style};
       if(m.panel)panelConfig={...panelDefaults,...m.panel};
@@ -290,13 +293,17 @@ eventSource.onmessage=e=>{
   case 'accounts':accounts=normAccounts(m.value);break;
   case 'style':if(!dirty){config={...defaults,...m.value};paint();}break;
   case 'panel':if(!dirty){panelConfig={...panelDefaults,...m.value};paint();}break;
+  case 'gift-update':
+    live=live.filter(r=>r.platform!==m.value.platform||r.id!==m.value.id).concat(m.value).slice(-50);
+    if(!demo)preview.updateGift(m.value);
+    break;
   case 'rows':live=live.concat(m.value).slice(-50);if(!demo)preview.add(m.value);break;
   case 'media':for(const r of live){if(r.id===m.id){r.media=m.media;r.mediaKind=m.mediaKind;r.mediaPending=false;}}if(!demo)preview.patchMedia(m.id,m.media,m.mediaKind);break;
   case 'avatar':for(const r of live){if(r.id===m.id)r.avatar=m.avatar;}if(!demo)preview.patchAvatar(m.id,m.avatar);break;
-  case 'highlight':highlightedId=m.value?.id||'';preview.setHighlight(highlightedId);$('clearHighlight').hidden=!highlightedId;break;
+  case 'highlight':pin=m.value;if(!demo)preview.setHighlight(pin);$('clearHighlight').hidden=!pin;break;
   case 'poll':pollState=m.value||pollState;paintPoll();break;
   case 'reset':live=m.value;show();break;
-  case 'clear':live=[];highlightedId='';preview.setHighlight('');$('clearHighlight').hidden=true;show();break;
+  case 'clear':live=[];pin=null;preview.setHighlight(null);$('clearHighlight').hidden=true;show();break;
   case 'status':state(m.value);break;
  }
 };

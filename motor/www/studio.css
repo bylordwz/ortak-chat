@@ -54,7 +54,7 @@ h2{font-size:17px}
 #empty{position:absolute;bottom:20px;left:20px;right:20px;color:#f0f1ff;font-size:14px;text-align:center;background:#181c2cb3;border-radius:10px;padding:12px}
 .foot,.demofoot{font-size:13px;color:var(--dim);margin-top:12px}
 #test{color:var(--mint)}
-.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
 .theme{display:flex;position:relative;flex-direction:column;align-items:flex-start;gap:5px;background:var(--tile);padding:5px 5px 7px;border:1px solid var(--stroke);border-radius:11px;font-size:12.5px}
 .theme.selected{background:#172925;border-color:var(--mint);box-shadow:0 0 0 1px var(--mint) inset}
 .theme.selected:after{content:'✓';position:absolute;bottom:8px;right:9px;display:grid;place-items:center;width:15px;height:15px;border-radius:50%;color:#0e2b22;background:var(--mint);font-size:10px;font-weight:900}
@@ -153,3 +153,14 @@ dialog button.primary{margin-top:14px}
 #preview{top:auto;width:calc(100% - 10px);height:calc(100% - 61px)}
 @media(max-width:1050px){.address{flex-basis:100%;max-width:none}.url{justify-content:space-between}}
 @media(max-width:790px){.url{flex-direction:column;flex-wrap:nowrap;align-items:stretch}.address{flex-basis:auto}.dimensions{justify-content:flex-start}}
+
+.aurora .swatch{background:#233053}
+.aurora .swatch:before{background:linear-gradient(120deg,#115563,#30245d);color:#94f5d8;border-left:3px solid #78e8cf;border-radius:14px 5px}
+.lavanta .swatch{background:#d3bcee}
+.lavanta .swatch:before{background:#f6f0ff;color:#6935ae;border-radius:14px;box-shadow:0 2px #ad8ed1}
+.okyanus .swatch{background:#1576a2}
+.okyanus .swatch:before{background:#062d46;color:#83e8ff;border-left:4px solid #4acafa;border-radius:1px 10px 10px 1px}
+.piksel .swatch{background:#514374}
+.piksel .swatch:before{background:#201938;color:#fbd466;font-family:monospace;border:2px solid #9585bc;border-radius:0;box-shadow:3px 3px #100e23}
+
+@media(min-width:491px) and (max-width:1200px){.grid{grid-template-columns:repeat(3,minmax(0,1fr))}}

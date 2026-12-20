@@ -11,9 +11,12 @@
     if (stack) stage.style.setProperty('--font', stack);
     else stage.style.removeProperty('--font');
     stage.replaceChildren();
-    if (!current || !window.OrtakRender?.row) return;
+    if (!current || !window.OrtakRender?.row || (current.kind==='gift'&&cfg.gifts===false) || (cfg.source&&cfg.source!=='all'&&cfg.source!==current.platform)) return;
     const card = window.OrtakRender.row(current, cfg, true);
     card.classList.add('spotlight');
+    const label=document.createElement('div');
+    label.className='pin-label';label.textContent='📌 SABİTLENDİ';
+    card.querySelector('.copy').prepend(label);
     stage.append(card);
   }
   const ev = new EventSource('/events');

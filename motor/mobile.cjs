@@ -23,7 +23,7 @@ function create(notify,snapshot){
  let server=null,secret=null,heartbeat,expiry;
  const sockets=new Set(),stream=new Map();
  function publish(event){
-  if(!stream.size||!['rows','reset','clear','style','ping'].includes(event.type))return;
+  if(!stream.size||!['rows','gift-update','highlight','reset','clear','style','ping'].includes(event.type))return;
   for(const write of stream.values())write(event);
  }
  function stop(){

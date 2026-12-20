@@ -105,7 +105,10 @@
   }
   body.append(by);
   if(m.text){
-    const text=el('div','comment');text.dir='auto';appendTaggedText(text,m.text,m.emotes,c.media!==false,onMediaLoad);body.append(text);
+    const text=el('div','comment');text.dir='auto';const count=m.kind==='gift'&&m.giftCount?'×'+m.giftCount:'';
+    appendTaggedText(text,count?m.text.slice(0,-count.length):m.text,m.emotes,c.media!==false,onMediaLoad);
+    if(count)text.append(el('strong','gift-total',count));
+    body.append(text);
   }
   if(c.media!==false){
     const mn=mediaNode(m,onMediaLoad);
@@ -115,17 +118,28 @@
   return a;
  }
   function makeStream(container,opts={}) {
-  let cfg, rows=[], expiration=0, activeHighlightId='', fitRaf=0;
+  let cfg, rows=[], expiration=0, pin=null, pinNode=null, fitRaf=0;
   const nodes=new Map();
+  function same(a,b){return a&&b&&a.id===b.id&&a.platform===b.platform;}
+  function drawPin(){
+    pinNode?.remove();pinNode=null;
+    if(!cfg||cfg.pins===false||!pin||(cfg.source!=='all'&&pin.platform!==cfg.source)||(!cfg.gifts&&pin.kind==='gift')||(!cfg.media&&!pin.text))return;
+    pinNode=row(pin,cfg,false,scheduleFit);
+    pinNode.classList.add('pinned');
+    pinNode.querySelector('.copy').prepend(el('div','pin-label','📌 SABİTLENDİ'));
+    if(opts.onSelect){pinNode.classList.add('selectable');pinNode.onclick=()=>opts.onSelect(pin);}
+    container.prepend(pinNode);
+  }
   function fit(){
     fitRaf=0;
     const rect=container.getBoundingClientRect();
     const isBar=container.classList.contains('bar');
     const last=container.lastElementChild;
+    const bounds=pinNode?.getBoundingClientRect();
     const checks=[];
     for(const node of nodes.values()){
       const nr=node.getBoundingClientRect();
-      checks.push([node, node!==last && (isBar ? nr.left<rect.left : nr.top<rect.top)]);
+      checks.push([node, bounds ? (isBar ? nr.left<bounds.right+4 : nr.top<bounds.bottom+4) : node!==last && (isBar ? nr.left<rect.left : nr.top<rect.top)]);
     }
     for(const [node, clipped] of checks) node.style.visibility=clipped?'hidden':'visible';
   }
@@ -139,6 +153,7 @@
     const now=Date.now();
     const life=m=>m.demo?Infinity:m.ts+(m.kind==='test'?8000:cfg.duration?cfg.duration*1000:Infinity);
     const visible=rows.filter(m=>{
+      if(cfg.pins!==false&&same(m,pin))return false;
       if(cfg.source!=='all'&&cfg.source!==m.platform)return false;
       if(!cfg.gifts&&m.kind==='gift')return false;
       if(cfg.media===false&&!m.text)return false;
@@ -157,7 +172,6 @@
           n.title='Ekrana sabitlemek için tıkla';
           n.onclick=()=>opts.onSelect(m);
         }
-        if(activeHighlightId && m.id===activeHighlightId) n.classList.add('pinned');
         nodes.set(m,n);container.append(n);
       }
     }
@@ -173,11 +187,15 @@
       if(stack)container.style.setProperty('--font',stack);
       else container.style.removeProperty('--font');
       container.classList.toggle('bold-text',!!c.bold);
-      nodes.clear();container.replaceChildren();draw();
+      nodes.clear();container.replaceChildren();drawPin();draw();
     },
-    setHighlight(id){
-      activeHighlightId=id||'';
-      for(const [m,n] of nodes) n.classList.toggle('pinned',Boolean(activeHighlightId && m.id===activeHighlightId));
+    setHighlight(m){
+      if(pin===m)return;
+      pin=m;nodes.clear();container.replaceChildren();drawPin();draw();
+    },
+    updateGift(m){
+      rows=rows.filter(r=>!same(m,r)).concat(m).slice(-50);
+      draw();
     },
     replace(list){rows=list.slice(-50);draw();},
     add(list){rows=rows.concat(list).slice(-50);draw(list);},
@@ -229,7 +247,9 @@
  }
  function style(c){
    if(['lumni','tiktok','kick','youtube','twitch','all'].includes(query.get('source')))c.source=query.get('source');
-   if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'].includes(query.get('theme')))c.theme=query.get('theme');
+   if(['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel'].includes(query.get('theme')))c.theme=query.get('theme');
+   if(query.get('gifts')==='0')c.gifts=false;
+   c.pins=query.get('pins')!=='0';
    if(Object.hasOwn(fontStacks,query.get('font')))c.font=query.get('font');
    const box=document.getElementById('stream');
    const isBar=query.get('layout')==='bar';
@@ -247,14 +267,16 @@
  events.onmessage=({data})=>{
    const msg=JSON.parse(data);
    switch(msg.type){
-    case 'init':style(msg.style);stream.replace(msg.rows);break;
+    case 'init':style(msg.style);stream.setHighlight(msg.highlighted);stream.replace(msg.rows);break;
     case 'style':style(msg.value);break;
+    case 'gift-update':stream.updateGift(msg.value);break;
+    case 'highlight':stream.setHighlight(msg.value);break;
     case 'rows':stream.add(msg.value);break;
     case 'media':stream.patchMedia(msg.id,msg.media,msg.mediaKind);break;
     case 'avatar':stream.patchAvatar(msg.id,msg.avatar);break;
     case 'reset':stream.replace(msg.value);break;
-    case 'clear':stream.replace([]);break;
+    case 'clear':stream.setHighlight(null);stream.replace([]);break;
    }
  };
- events.onerror=()=>stream.replace([]);
+ events.onerror=()=>{stream.setHighlight(null);stream.replace([]);};
 })();

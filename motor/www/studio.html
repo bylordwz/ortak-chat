@@ -62,7 +62,7 @@
 </div>
 <div class="toggles">
 <label>Profil fotoğrafları<input id="avatar" type="checkbox"></label><label>GIF ve resimler<input id="media" type="checkbox"></label>
-<label>Rozetler<input id="badges" type="checkbox"></label><label>Hediyeler<input id="gifts" type="checkbox"></label>
+<label>Rozetler<input id="badges" type="checkbox"></label><label>Hediyeleri göster<input id="gifts" type="checkbox"></label>
 <label id="motionWrap">Giriş animasyonu<input id="motion" type="checkbox"></label>
 <label id="boldWrap" hidden>Kalın yazı<input id="bold" type="checkbox"></label><label id="timestampsWrap" hidden>Saat göster<input id="timestamps" type="checkbox"></label>
 <label id="firstMsgWrap">İlk mesaj etiketi<input id="firstMsgHighlight" type="checkbox"></label>
@@ -70,7 +70,7 @@
 <details class="adv" id="advBox">
 <summary>Gelişmiş · Hazır profiller, TTS, filtre ve özel CSS</summary>
 <div class="adv-body">
-<div class="presets"><button type="button" id="presetDefault">Varsayılan</button><button type="button" id="presetFps">FPS Minimal</button><button type="button" id="presetBig">Büyük Sohbet</button></div>
+<div class="presets"><button type="button" id="presetDefault">Varsayılan</button><button type="button" id="presetFps">FPS Minimal</button><button type="button" id="presetBig">Büyük Sohbet</button><button type="button" id="presetQuiet">Sakin Akış</button><button type="button" id="presetVertical">Dikey Yayın</button></div>
 <label for="ttsMode">Sesli okuma (TTS · Masaüstü)<select id="ttsMode"><option value="off">Kapalı</option><option value="gifts">Yalnızca hediyeler ve Super Chat</option><option value="mentions">Yalnızca @etiketler</option><option value="all">Tüm yeni mesajlar</option></select></label>
 <label for="blockedUsers">Bot / Kullanıcı gizle (virgülle ayır)<input id="blockedUsers" placeholder="Nightbot, StreamElements, Fossabot" autocomplete="off" spellcheck="false" maxlength="500"></label>
 <label for="blockedWords">Yasaklı kelimeler (virgülle ayır)<input id="blockedWords" placeholder="spam, link..." autocomplete="off" spellcheck="false" maxlength="500"></label>
@@ -87,7 +87,7 @@
 <label for="height">Yükseklik <input type="number" id="height" inputmode="numeric" min="80" max="2160" step="1" value="720"></label>
 <span>px</span></div>
 <div class="address"><input id="url" readonly aria-label="OBS adresi"><button id="copyURL" class="primary"><svg><use href="#copy"/></svg><span>URL’yi kopyala</span></button></div>
-<div class="extra-urls"><span class="extra-lbl">Ek OBS widget’ları:</span><button type="button" class="chip" data-url="http://localhost:4850/obs?layout=bar">Yatay şerit (?layout=bar)</button><button type="button" class="chip" data-url="http://localhost:4850/highlight">Mesaj Vurgula (/highlight)</button><button type="button" class="chip" data-url="http://localhost:4850/alert">Uyarı Kutusu (/alert)</button><button type="button" class="chip" data-url="http://localhost:4850/poll">Canlı Anket (/poll)</button></div>
+<div class="extra-urls"><span class="extra-lbl">Ek OBS kaynakları</span><button type="button" class="chip" data-url="http://localhost:4850/obs?gifts=0">Hediyesiz sohbet</button><button type="button" class="chip" data-url="http://localhost:4850/obs?layout=bar">Yatay şerit (?layout=bar)</button><button type="button" class="chip" data-url="http://localhost:4850/highlight">Mesaj Vurgula (/highlight)</button><button type="button" class="chip" data-url="http://localhost:4850/alert">Uyarı Kutusu (/alert)</button><button type="button" class="chip" data-url="http://localhost:4850/poll">Canlı Anket (/poll)</button></div>
 </section>
 </main>
 <dialog id="dialog">

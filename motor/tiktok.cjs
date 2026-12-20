@@ -86,7 +86,7 @@ function init(push,report) {
           data?.profilePictureUrl, data?.userDetails?.profilePictureUrls
         ]);
         const id=String(data.common?.msgId||data.msgId||'');
-        push({platform:'tiktok',kind,id:id?name+'-'+id+suffix:'',text:txt,
+        push({platform:'tiktok',channel:name,userId:String(u.userId||u.uniqueId||u.id||''),kind,id:id?name+'-'+id+suffix:'',text:txt,
           user:u.nickname||u.uniqueId||u.displayId||data.nickname||'İzleyici',avatar,
           level,mod:!!(u.userAttr?.isAdmin||data.isModerator||badgeMod),...extra});
       }
@@ -108,9 +108,14 @@ function init(push,report) {
         if(em.media) publish(d,'chat','', '-em', em);
       });
       conn.on('gift',d=>{
-        if(Number(d.giftDetails?.giftType??d.giftType)===1 && !d.repeatEnd)return;
+        const gift=d.giftDetails||d.gift||{};
+        const streak=Number(gift.giftType??gift.type??d.giftType)===1||gift.combo===true;
         const count=Number(d.repeatCount)||1;
-        publish(d,'gift','🎁 '+(d.giftDetails?.giftName||d.giftName||'Hediye')+' ×'+count,'-'+count);
+        const group=String(d.groupId||d.comboId||'');
+        publish(d,'gift','🎁 '+(gift.giftName||gift.name||d.giftName||'Hediye'),'-'+count,{
+          giftCount:count,giftId:String(gift.giftId||gift.id||d.giftId||''),
+          comboTotal:streak?count:0,comboId:group==='0'?'':group,comboEnd:d.repeatEnd===true||Number(d.repeatEnd)===1
+        });
       });
       conn.on('error',()=>{});
       for(const ev of ['streamEnd','disconnected'])conn.on(ev,()=>{if(active())retry();});

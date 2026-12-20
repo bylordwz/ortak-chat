@@ -1,4 +1,4 @@
-ORTAK CHAT 2.7.0  |  Windows x64
+ORTAK CHAT 2.8.0  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -31,6 +31,21 @@ Sohbet boşsa OBS görüntüsü tamamen şeffaftır. Stüdyodaki Örnek sekmesi
 yayını etkilemez. OBS'ye test gönder düğmesi tarayıcı kaynağına 8 saniye
 boyunca bir test mesajı ekler. Yayında kullanırsan izleyiciler de görür.
 Bu düğme yayın platformlarına mesaj göndermez.
+
+SABİT MESAJLAR VE HEDİYELER
+
+Lumni açık odasının sabit mesajı sohbetin üstünde kalır. Yerel kartı
+× ile kaldırabilirsin. Bu işlem Lumni'deki sabitlemeyi değiştirmez.
+Aynı gönderenin aynı kanaldaki aynı hediyeleri 10 saniyeden uzun bir
+ara verilmediği sürece tek satırda sayılır. Örneğin Çay ×2 → ×3.
+OBS için Görünüm → Hediyeleri göster seçeneğini, kendi ekranın için alt
+çubuktaki Hediyeler düğmesini kullan. Telefonda Hediyesiz filtresi var.
+
+Hediyesiz sohbet     http://localhost:4850/obs?gifts=0
+Sabit kartı gizle    http://localhost:4850/obs?pins=0
+
+Aurora, Lavanta, Okyanus ve Piksel dahil 16 tema var. Gelişmiş bölümünde
+Sakin Akış ve 360 × 640 boyutlu Dikey Yayın profillerini deneyebilirsin.
 
 Ayrı kaynaklar kullanmak istersen aşağıdaki adreslerden birini kopyala.
 URL'de seçilen platform veya tema o kaynak için stüdyo ayarını geçersiz kılar.

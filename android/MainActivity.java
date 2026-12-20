@@ -36,7 +36,7 @@ import org.json.*;
 
 public final class MainActivity extends Activity {
     private static final int BG=0xff0d111a, PANEL=0xff192130, INK=0xffeef4ff, MUTE=0xffafbdd1, MINT=0xff86f5cd, LILAC=0xffcdadff, KICK_GREEN=0xff53fc18, YT_RED=0xffff6b6b, TW_PURPLE=0xffb983ff;
-    private static final int[] THEME_BGS={PANEL,0xff251548,0xfffff8e9,0xff0c221b,0xffffdfed,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff};
+    private static final int[] THEME_BGS={PANEL,0xff251548,0xfffff8e9,0xff0c221b,0xffffdfed,0xff101622,0xff1a100d,0xff0e1b2b,0xff140f2d,0xff121110,0xff0d1f18,0xffffffff,0xff102039,0xfff2ebff,0xff062d46,0xff201938};
     private static final Pattern MENTION_RX=Pattern.compile("(^|[\\s(\\[\"',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])");
     private static final Pattern APK_SHA_RX=Pattern.compile("([0-9a-fA-F]{64})\\s+\\S*OrtakChat-[^\\s]+-Android\\.apk");
     private static final String ACTION_INSTALL="app.ortakchat.mobile.INSTALL_STATUS";
@@ -44,8 +44,10 @@ public final class MainActivity extends Activity {
     private final Handler ui=new Handler(Looper.getMainLooper());
     private final ArrayList<JSONObject> rows=new ArrayList<>();
     private final ArrayList<JSONObject> pendingRows=new ArrayList<>();
-    private final String[] styles={"Gece","Neon","Kâğıt","Terminal","Şeker","Sade","Kor","Buz","Retro","Altın","Orman","Gündüz"};
+    private final String[] styles={"Gece","Neon","Kâğıt","Terminal","Şeker","Sade","Kor","Buz","Retro","Altın","Orman","Gündüz","Aurora","Lavanta","Okyanus","Piksel"};
     private LinearLayout root,stream;
+    private JSONObject pinned;
+    private TextView pinBar;
     private ScrollView scroll;
     private TextView status;
     private EditText code;
@@ -55,7 +57,7 @@ public final class MainActivity extends Activity {
     private boolean online,active,scheduled;
     private String retryCode;
     private int attempts;
-    private volatile String installedVer="2.7.0",latestVer,latestApkUrl,latestApkSha;
+    private volatile String installedVer="2.8.0",latestVer,latestApkUrl,latestApkSha;
     private volatile boolean checkingUpdate,updatingApp,pendingInstallPerm;
     private LinearLayout content;
     private final Runnable retry=new Runnable(){public void run(){if(retryCode!=null&&link==null)join(retryCode);}};
@@ -98,7 +100,7 @@ public final class MainActivity extends Activity {
         setContentView(root);
         LinearLayout title=layout(true);
         title.addView(label("Ortak Chat",24,INK,true),weight());
-        String ver="2.7.0";
+        String ver="2.8.0";
         try{ver=getPackageManager().getPackageInfo(getPackageName(),0).versionName;}catch(Exception ignored){}
         installedVer=ver;
         release=button(ver,false,v->onReleaseClick());
@@ -123,7 +125,7 @@ public final class MainActivity extends Activity {
         gap(content,10);
         LinearLayout filter=layout(true);
         Button sources=button("Tümü ▾",false,v->{
-            String[] choices={"Tümü","Lumni","TikTok","Kick","YouTube","Twitch","@Etiketler","Hediyeler"};
+            String[] choices={"Tümü","Lumni","TikTok","Kick","YouTube","Twitch","@Etiketler","Hediyeler","Hediyesiz"};
             new AlertDialog.Builder(this).setTitle("Sohbet kaynağı").setItems(choices,(d,n)->{
                 source=n;((Button)v).setText(choices[n]+" ▾");render();
             }).show();
@@ -132,14 +134,18 @@ public final class MainActivity extends Activity {
             selected=n;theme.setText(styles[n]+" ▾");render();
         }).show());
         filter.addView(sources,weight());gap(filter,8);filter.addView(theme,weight());gap(filter,8);
-        filter.addView(button("Temizle",false,v->{rows.clear();render();}),weight());content.addView(filter);gap(content,10);
+        filter.addView(button("Temizle",false,v->{rows.clear();pinned=null;render();}),weight());content.addView(filter);gap(content,10);
+        pinBar=label("",15,MINT,true);
+        pinBar.setMaxLines(4);pinBar.setBackground(round(0xff103530,12));
+        pinBar.setPadding(px(12),px(8),px(12),px(8));
+        pinBar.setVisibility(View.GONE);content.addView(pinBar,new LinearLayout.LayoutParams(-1,-2));
         scroll=new ScrollView(this);scroll.setFillViewport(true);stream=layout(false);
         scroll.addView(stream,new ScrollView.LayoutParams(-1,-2));content.addView(scroll,new LinearLayout.LayoutParams(-1,0,1));
         gap(content,10);
         render();
     }
     private void toggle(){
-        if(link!=null||retryCode!=null){stop();status.setText("Bağlantı kesildi");rows.clear();render();return;}
+        if(link!=null||retryCode!=null){stop();status.setText("Bağlantı kesildi");rows.clear();pinned=null;render();return;}
         String data=code.getText().toString();
         try{ChatLink.unpack(data);}catch(Exception e){status.setText("PC’deki 32 karakterli kodu kontrol et.");return;}
         ((InputMethodManager)getSystemService(INPUT_METHOD_SERVICE)).hideSoftInputFromWindow(code.getWindowToken(),0);
@@ -169,7 +175,7 @@ public final class MainActivity extends Activity {
                     link=null;
                     if((online||attempts>0)&&attempts<4&&retryCode!=null){
                         attempts++;status.setText("Ağ kesildi. Yeniden bağlanıyor…");ui.postDelayed(retry,2000L*attempts);
-                    }else{stop();rows.clear();render();status.setText("Bağlanamadı. Kodu, Wi-Fi ağını ve PC’yi kontrol et.");}
+                    }else{stop();rows.clear();pinned=null;render();status.setText("Bağlanamadı. Kodu, Wi-Fi ağını ve PC’yi kontrol et.");}
                 });
             }
         },"chat").start();
@@ -180,6 +186,20 @@ public final class MainActivity extends Activity {
             online=true;attempts=0;status.setText("●  Canlı  ·  Şifreli yerel bağlantı");
             code.setText("");code.setHint("Bilgisayar bağlı");
             getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        }
+        if(t.equals("init"))pinned=obj.optJSONObject("highlighted");
+        if(t.equals("clear"))pinned=null;
+        if(t.equals("highlight"))pinned=obj.optJSONObject("value");
+        if(t.equals("gift-update")){
+            JSONObject next=obj.optJSONObject("value");
+            if(next==null)return;
+            for(int i=rows.size()-1;i>=0;i--)if(same(rows.get(i),next))rows.remove(i);
+            for(int i=pendingRows.size()-1;i>=0;i--)if(same(pendingRows.get(i),next))pendingRows.remove(i);
+            for(int i=stream.getChildCount()-1;i>=0;i--){
+                Object tag=stream.getChildAt(i).getTag();
+                if(tag instanceof JSONObject&&same((JSONObject)tag,next))stream.removeViewAt(i);
+            }
+            rows.add(next);pendingRows.add(next);
         }
         if(t.equals("clear")||t.equals("reset")||t.equals("init")){rows.clear();pendingRows.clear();}
         if(t.equals("rows")||t.equals("reset")||t.equals("init")){
@@ -199,15 +219,18 @@ public final class MainActivity extends Activity {
         }
         while(rows.size()>50)rows.remove(0);
         while(pendingRows.size()>50)pendingRows.remove(0);
-        if(t.equals("rows")){
+        if(t.equals("rows")||t.equals("gift-update")){
             if(active&&!scheduled){scheduled=true;ui.postDelayed(refresh,180);}
         }else if(!t.equals("style")&&active)render();
+    }
+    private boolean same(JSONObject a,JSONObject b){
+        return a!=null&&b!=null&&a.optString("platform").equals(b.optString("platform"))&&a.optString("id").equals(b.optString("id"));
     }
     private boolean matchesFilter(JSONObject row){
         String plat=row.optString("platform","lumni");
         boolean tt="tiktok".equals(plat),kk="kick".equals(plat),yt="youtube".equals(plat),tw="twitch".equals(plat);
         boolean gift="gift".equals(row.optString("kind"));
-        if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt)||(source==5&&!tw)||(source==7&&!gift))return false;
+        if((source==1&&!"lumni".equals(plat))||(source==2&&!tt)||(source==3&&!kk)||(source==4&&!yt)||(source==5&&!tw)||(source==7&&!gift)||(source==8&&gift))return false;
         return source!=6||MENTION_RX.matcher(row.optString("text")).find();
     }
     private long testRemainingMs(JSONObject row,long now){
@@ -222,10 +245,10 @@ public final class MainActivity extends Activity {
         String rawText=row.optString("text");
         int accent=gift?0xffffc756:(tt?MINT:kk?KICK_GREEN:yt?YT_RED:tw?TW_PURPLE:LILAC);
         int bg=selected==4?(tt?0xffd7f5ff:kk?0xffdefce2:yt?0xffffe3e3:tw?0xffede4ff:0xffffdfed):THEME_BGS[selected];
-        boolean light=selected==2||selected==4||selected==11;
+        boolean light=selected==2||selected==4||selected==11||selected==13;
         LinearLayout card=layout(false);
         card.setTag(row);
-        card.setBackground(round(bg,selected==3||selected==8?3:13));card.setPadding(px(13),px(9),px(13),px(10));
+        card.setBackground(round(bg,selected==3||selected==8||selected==15?3:13));card.setPadding(px(13),px(9),px(13),px(10));
         String prefix=tt?"TikTok":kk?"Kick":yt?"YouTube":tw?"Twitch":"Lumni";
         String badge=(row.optBoolean("mod")?"MOD  ":"")+(row.optInt("level")>0?"★"+row.optInt("level")+"  ":"");
         int lightAccent=gift?0xff803900:tt?0xff096856:kk?0xff1d6b15:yt?0xffa82020:tw?0xff5b21b6:0xff783683;
@@ -291,7 +314,7 @@ public final class MainActivity extends Activity {
             Object tag=stream.getChildAt(i).getTag();
             if(tag instanceof JSONObject&&testRemainingMs((JSONObject)tag,now)<=0)stream.removeViewAt(i);
         }
-        if(stream.getChildCount()==0)showEmptyState();
+        if(stream.getChildCount()==0&&pinBar.getVisibility()!=View.VISIBLE)showEmptyState();
         scheduleTestExpiry(now);
     }
     private void appendPending(){
@@ -310,26 +333,29 @@ public final class MainActivity extends Activity {
         LinearLayout.LayoutParams lp=cardParams();
         boolean added=false;
         for(JSONObject row:batch){
-            if(!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
+            if(same(pinned,row)||!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
             stream.addView(buildCard(row),lp);
             added=true;
         }
         while(stream.getChildCount()>50)stream.removeViewAt(0);
-        if(stream.getChildCount()==0)showEmptyState();
+        if(stream.getChildCount()==0&&pinBar.getVisibility()!=View.VISIBLE)showEmptyState();
         scheduleTestExpiry(now);
         if(added&&wasAtBottom)scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }
     private void render(){
+        boolean show=pinned!=null&&matchesFilter(pinned);
+        pinBar.setVisibility(show?View.VISIBLE:View.GONE);
+        pinBar.setText(show?"📌 SABİTLENDİ   ·   "+pinned.optString("user")+"\n"+pinned.optString("text"):"");
         ui.removeCallbacks(expire);ui.removeCallbacks(refresh);scheduled=false;pendingRows.clear();
         long now=System.currentTimeMillis();
         stream.removeAllViews();
         stream.setGravity(Gravity.BOTTOM);
         LinearLayout.LayoutParams lp=cardParams();
         for(JSONObject row:rows){
-            if(!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
+            if(same(pinned,row)||!matchesFilter(row)||testRemainingMs(row,now)<=0)continue;
             stream.addView(buildCard(row),lp);
         }
-        if(stream.getChildCount()==0)showEmptyState();
+        if(stream.getChildCount()==0&&pinBar.getVisibility()!=View.VISIBLE)showEmptyState();
         else scheduleTestExpiry(now);
         scroll.post(()->scroll.fullScroll(View.FOCUS_DOWN));
     }

@@ -8,6 +8,8 @@ execFileSync(path.join(java,'javac.exe'),['-encoding','UTF-8','-d',out,path.join
 const server=require('../motor/mobile.cjs').create(event=>{
  if(event.status==='connected'){
    server.publish({type:'rows',value:[{text:'Selam'}]});
+   server.publish({type:'highlight',value:{text:'Sabit'}});
+   server.publish({type:'gift-update',value:{text:'Cay',giftCount:8}});
    server.publish({type:'clear'});
  }else if(event.status==='ready'){
    const child=spawn(path.join(java,'java.exe'),['-cp',out,'app.ortakchat.mobile.PhoneTest'],{stdio:['pipe','inherit','inherit'],timeout:18000,windowsHide:true});

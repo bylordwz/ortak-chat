@@ -11,8 +11,8 @@ public final class PhoneTest {
         try(ChatLink link=new ChatLink()){
             link.open(code);
             String first=link.read(),second=link.read(),third=link.read();
-            if(!first.contains("init")||!first.contains("Merhaba")||first.contains("avatar-secret")||!second.contains("Selam")||!third.contains("clear"))throw new AssertionError();
+            if(!first.contains("init")||!first.contains("Merhaba")||first.contains("avatar-secret")||!second.contains("Selam")||!third.contains("Sabit")||!link.read().contains("gift-update")||!link.read().contains("clear"))throw new AssertionError();
         }
-        System.out.println("Android client: wrong code rejected, encrypted session, initial messages, live message and clear passed.");
+        System.out.println("Android client: wrong code rejected, encrypted session, initial messages, live message, pin, gift update and clear passed.");
     }
 }

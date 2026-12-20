@@ -93,14 +93,13 @@ namespace OrtakChat {
   System.Windows.Forms.NotifyIcon trayIcon;
   SpeechSynthesizer tts;
   int ttsQueued;
-  string localFilter="all", highlightedId="";
+  ChatRow pinnedRow;
+  string localFilter="all";
   IntPtr hwnd;
   sealed class CardTag {
    public ChatRow Row;
    public Border MediaHolder;
    public Border AvatarBox;
-   public Brush BaseBorder;
-   public Thickness BaseThickness;
   }
   static readonly System.Globalization.CultureInfo TrCulture=System.Globalization.CultureInfo.GetCultureInfo("tr-TR");
   bool locked,registered,exiting,ready,failed,dirtyWhileMinimized;
@@ -180,7 +179,7 @@ namespace OrtakChat {
     var mode=look?.ttsMode??"off";
     if(mode=="off"||incoming==null||exiting)return;
     foreach(var r in incoming){
-      if(r.kind=="test")continue;
+      if(r.kind=="test"||(!panel.gifts&&r.kind=="gift"))continue;
       bool want=mode=="all"||(mode=="gifts"&&r.kind=="gift")||(mode=="mentions"&&!string.IsNullOrEmpty(r.text)&&MentionRx.IsMatch(r.text));
       if(!want||string.IsNullOrWhiteSpace(r.text))continue;
       EnsureTts();
@@ -243,11 +242,23 @@ namespace OrtakChat {
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
         case "style":look=json.ConvertToType<Look>(m["value"]);break;
         case "panel":panel=json.ConvertToType<PanelLook>(m["value"]);ApplyShell();Redraw();break;
-        case "clear":rows.Clear();highlightedId="";try{tts?.SpeakAsyncCancelAll();ttsQueued=0;}catch{}Redraw();break;
+        case "clear":rows.Clear();pinnedRow=null;try{tts?.SpeakAsyncCancelAll();ttsQueued=0;}catch{}Redraw();break;
         case "highlight":
           var hObj=m.ContainsKey("value")?m["value"] as Dictionary<string,object>:null;
-          highlightedId=hObj!=null&&hObj.TryGetValue("id",out var hi)?hi as string ?? "":"";
-          RefreshHighlightBorders();
+          pinnedRow=hObj==null?null:json.ConvertToType<ChatRow>(hObj);
+          Redraw();
+          break;
+        case "gift-update":
+          var gift=json.ConvertToType<ChatRow>(m["value"]);
+          rows.RemoveAll(r=>r.platform==gift.platform&&r.id==gift.id);
+          rows.Add(gift);
+          if(rows.Count>50)rows.RemoveAt(0);
+          if(WindowState==WindowState.Minimized){dirtyWhileMinimized=true;break;}
+          for(int i=Chat.Children.Count-1;i>=0;i--){
+            if(Chat.Children[i] is Border c && c.Tag is CardTag tag && tag.Row.platform==gift.platform && tag.Row.id==gift.id)
+              Chat.Children.RemoveAt(i);
+          }
+          Append(new[]{gift});
           break;
         case "media":
           var mid=m.ContainsKey("id")?m["id"] as string:"";
@@ -334,6 +345,10 @@ namespace OrtakChat {
     ["retro"]=new[]{"#140F2D","#F472B6","#38BDF8","#FEFCE8","#4ADE80","#FB7185","#C084FC"},
     ["altin"]=new[]{"#121110","#F3D078","#8BE9FD","#FAF5E8","#80ED99","#FF758F","#C792EA"},
     ["orman"]=new[]{"#0D1F18","#D8B4FE","#5EEAD4","#ECFDF5","#86EFAC","#FCA5A5","#C4B5FD"},
+    ["aurora"]=new[]{"#102039","#8CF5D3","#71EBFA","#F4FAFF","#8DF7A7","#FF9299","#DFABFF"},
+    ["lavanta"]=new[]{"#F2EBFF","#6836AE","#085F6A","#2B2046","#12652B","#AD2537","#723CAB"},
+    ["okyanus"]=new[]{"#062D46","#79DCFF","#69FFDB","#ECFAFF","#A2FF9C","#FF9898","#D4B3FF"},
+    ["piksel"]=new[]{"#201938","#FBD466","#81F5EA","#FFF8DE","#AEFA86","#FF8C8F","#D79AFF"},
     ["gunduz"]=new[]{"#FFFFFF","#6D28D9","#0F766E","#0F172A","#15803D","#DC2626","#7C3AED"}
   };
   void ApplyShell(){
@@ -375,15 +390,6 @@ namespace OrtakChat {
     }
   }
   static readonly Regex MentionRx=new Regex(@"(^|[\s(\[""',:;])(@[A-Za-z0-9_.\u00C0-\u024F\u0400-\u04FF-]*[A-Za-z0-9_\u00C0-\u024F\u0400-\u04FF])",RegexOptions.Compiled);
-  void RefreshHighlightBorders(){
-    foreach(UIElement child in Chat.Children){
-      if(child is Border card && card.Tag is CardTag info && !string.IsNullOrEmpty(info.Row.id)){
-        bool pin=!string.IsNullOrEmpty(highlightedId)&&info.Row.id==highlightedId;
-        card.BorderBrush=pin?ColorBrush("#86F5CD"):info.BaseBorder;
-        card.BorderThickness=pin?new Thickness(2):info.BaseThickness;
-      }
-    }
-  }
   async void LoadInlineEmote(Image img,string rawUrl){
     var fullUrl=ResolveMediaUrl(rawUrl);
     if(string.IsNullOrEmpty(fullUrl))return;
@@ -435,7 +441,7 @@ namespace OrtakChat {
     var theme=panel.theme??"gece";
     if(!colors.TryGetValue(theme,out var pal))pal=colors["gece"];
     string plat=r.platform??"lumni";
-    bool light=theme=="kagit"||theme=="seker"||theme=="gunduz";
+    bool light=theme=="kagit"||theme=="seker"||theme=="gunduz"||theme=="lavanta";
     int accentIdx=plat=="tiktok"?2:plat=="kick"?4:plat=="youtube"?5:plat=="twitch"?6:1;
     var accent=ColorBrush(r.kind=="gift"?(light?"#803900":"#FFC756"):pal[accentIdx]);
     int cardOpacity=Math.Max(0,Math.Min(100,panel.opacity));
@@ -449,12 +455,11 @@ namespace OrtakChat {
       else if(plat=="youtube")bgHex="#FFE3E3";
       else if(plat=="twitch")bgHex="#EDE4FF";
     }
-    var baseThickness=theme=="neon"||theme=="retro"?new Thickness(theme=="retro"?2:1):new Thickness(theme=="sade"?0:3,0,0,0);
-    bool pinned=!string.IsNullOrEmpty(highlightedId)&&r.id==highlightedId;
+    var baseThickness=theme=="neon"||theme=="retro"||theme=="piksel"?new Thickness(theme=="neon"?1:2):new Thickness(theme=="sade"?0:3,0,0,0);
     var box=new Border {Margin=new Thickness(1,0,1,4),Padding=new Thickness(9,6,9,6),
-      CornerRadius=new CornerRadius(theme=="terminal"?0:theme=="retro"?2:theme=="seker"?15:7),
-      BorderBrush=pinned?ColorBrush("#86F5CD"):accent,
-      BorderThickness=pinned?new Thickness(2):baseThickness,
+      CornerRadius=new CornerRadius(theme=="terminal"||theme=="piksel"?0:theme=="retro"?2:theme=="seker"||theme=="lavanta"?15:7),
+      BorderBrush=accent,
+      BorderThickness=baseThickness,
       Background=ColorBrush(bgHex,theme=="sade"?0:Math.Max(light?70:0,cardOpacity))};
 
     var contentStack=new StackPanel{Orientation=Orientation.Vertical};
@@ -477,7 +482,9 @@ namespace OrtakChat {
       }
     }
     if(!string.IsNullOrEmpty(r.text)){
-      AppendRichRuns(text,r.text,r.emotes,fontSize,panel.bold,light,panel.media);
+      int index=r.kind=="gift"?r.text.LastIndexOf(" ×",StringComparison.Ordinal):-1;
+      AppendRichRuns(text,index>0?r.text.Substring(0,index):r.text,r.emotes,fontSize,panel.bold,light,panel.media);
+      if(index>0)text.Inlines.Add(new Run("  "+r.text.Substring(index+1)+" "){FontWeight=FontWeights.Bold,Foreground=accent});
     }
     contentStack.Children.Add(text);
 
@@ -521,7 +528,7 @@ namespace OrtakChat {
     }else{
       box.Child=contentStack;
     }
-    box.Tag=new CardTag{Row=r,MediaHolder=mediaHolder,AvatarBox=avBox,BaseBorder=accent,BaseThickness=baseThickness};
+    box.Tag=new CardTag{Row=r,MediaHolder=mediaHolder,AvatarBox=avBox};
     if(!string.IsNullOrEmpty(r.id)&&r.kind!="test"){
       box.Cursor=Cursors.Hand;
       box.ToolTip="OBS /highlight kaynağına sabitlemek için tıkla";
@@ -536,7 +543,7 @@ namespace OrtakChat {
         Chat.Children.RemoveAt(i);
       }
     }
-    Welcome.Visibility=Chat.Children.Count==0?Visibility.Visible:Visibility.Collapsed;
+    Welcome.Visibility=Chat.Children.Count==0&&PinBar.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
     ScheduleExpiry(now);
   }
   long Expiry(ChatRow m){
@@ -562,20 +569,34 @@ namespace OrtakChat {
   void Append(IEnumerable<ChatRow> inputRows) {
     long now=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
     int limit=Math.Max(4,Math.Min(50,panel.limit));
-    var show=inputRows.Where(m=>(panel.source=="all"||panel.source==m.platform)&&(panel.gifts||m.kind!="gift")&&(panel.media||!string.IsNullOrEmpty(m.text))&&(localFilter=="all"||(localFilter=="gifts"&&m.kind=="gift")||(localFilter=="mentions"&&!string.IsNullOrEmpty(m.text)&&MentionRx.IsMatch(m.text)))&&Expiry(m)>now).ToArray();
+    var show=inputRows.Where(m=>!IsPinned(m)&&(panel.source=="all"||panel.source==m.platform)&&(panel.gifts||m.kind!="gift")&&(panel.media||!string.IsNullOrEmpty(m.text))&&(localFilter=="all"||(localFilter=="gifts"&&m.kind=="gift")||(localFilter=="mentions"&&!string.IsNullOrEmpty(m.text)&&MentionRx.IsMatch(m.text)))&&Expiry(m)>now).ToArray();
     for(int i=Math.Max(0,show.Length-limit);i<show.Length;i++) Chat.Children.Add(Card(show[i]));
     if(Chat.Children.Count>limit)Chat.Children.RemoveRange(0,Chat.Children.Count-limit);
-    Welcome.Visibility=Chat.Children.Count==0?Visibility.Visible:Visibility.Collapsed;
+    Welcome.Visibility=Chat.Children.Count==0&&PinBar.Visibility!=Visibility.Visible?Visibility.Visible:Visibility.Collapsed;
     Scroll.ScrollToEnd();
     ScheduleExpiry(now);
   }
+  bool IsPinned(ChatRow m)=>pinnedRow!=null&&pinnedRow.platform==m.platform&&m.id==pinnedRow.id;
+  void DismissPin(object s,RoutedEventArgs e)=>Send(new{type="highlight"});
+  void ToggleGifts(object s,RoutedEventArgs e)=>Send(new{type="panel-gifts",value=!panel.gifts});
   void CycleFilter(object s,RoutedEventArgs e){
-    localFilter=localFilter=="all"?"mentions":localFilter=="mentions"?"gifts":"all";
+    localFilter=localFilter=="all"?"mentions":localFilter=="mentions"&&panel.gifts?"gifts":"all";
     FilterBtn.Content=localFilter=="all"?"Tümü":localFilter=="mentions"?"@Etiket":"Hediye";
     FilterBtn.Foreground=localFilter=="all"?Brushes.White:ColorBrush("#FFA94D");
     Redraw();
   }
-  void Redraw(){Chat.Children.Clear();if(WindowState!=WindowState.Minimized)Append(rows);}
+  void Redraw(){
+    if(!panel.gifts&&localFilter=="gifts"){localFilter="all";FilterBtn.Content="Tümü";FilterBtn.Foreground=Brushes.White;}
+    GiftBtn.Content=panel.gifts?"Hediyeler ✓":"Hediyeler ×";
+    var pin=pinnedRow;
+    bool show=pin!=null&&(panel.source=="all"||panel.source==pin.platform)&&(panel.gifts||pin.kind!="gift");
+    PinBar.Visibility=show?Visibility.Visible:Visibility.Collapsed;
+    PinTitle.Text=show?"📌 SABİTLENDİ   ·   "+pin.user:"";
+    PinText.Text=show?(string.IsNullOrEmpty(pin.text)?"[Medya]":pin.text):"";
+    PinText.FontSize=Math.Min(22,panel.size);
+    Chat.Children.Clear();
+    if(WindowState!=WindowState.Minimized)Append(rows);else dirtyWhileMinimized=true;
+  }
   void ShowState(){
     if(toast.IsEnabled)return;
     var lm=state.room=="off"?"Kapalı":state.room=="live"?"Canlı":state.room=="room"?"Odada":"Bekliyor";

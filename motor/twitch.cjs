@@ -352,7 +352,7 @@ function init(push, report, onAvatar) {
           const dict = channelEmotes.get(parsed.channel) || globalEmotes;
           const res = parseMessagePacket(parsed, dict, l => avatarCache.get(l) || '');
           if (res) {
-            push(res.row);
+            push({...res.row,channel:parsed.channel,userId:parsed.tags['user-id']});
             if (res.avatarLogin) requestAvatar(res.avatarLogin, res.row.id);
           }
         }

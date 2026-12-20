@@ -16,7 +16,7 @@ const mediaToken = crypto.randomBytes(16).toString('hex');
 const platforms = ['lumni','tiktok','kick','youtube','twitch'];
 const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, firstMsgHighlight:true, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
 const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
-const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz'];
+const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
 const options = {theme:themes, font:fonts, source:['all',...platforms], ttsMode:['off','gifts','mentions','all']};
 const range = {width:[160,3840], height:[80,2160], size:[13,34], opacity:[0,100], limit:[1,16], duration:[0,180]};
@@ -79,7 +79,59 @@ function rebuildFilters() {
 rebuildFilters();
 const staticCache = new Map();
 let history = [], pending = [], batchTimer = null;
-let highlighted = null;
+let highlighted = null, nativePin = false;
+const giftChanges = new Set();
+const combos = new Map();
+const comboWindow = 10000;
+function queueBatch(){
+  if (!batchTimer) batchTimer=setTimeout(flush,90);
+}
+function moveLast(list,row){
+  const i=list.indexOf(row);
+  if(i>=0){list.splice(i,1);list.push(row);}
+}
+// Public rows never carry the sender's account ID, room or combo identifier.
+function mergeGift(row,data){
+  const suffix=/\s+[×x](\d{1,7})$/i;
+  const amount=Number(data.giftCount || row.text.match(suffix)?.[1] || 1);
+  const qty=Number.isSafeInteger(amount)&&amount>0&&amount<=1000000?amount:1;
+  const label=row.text.replace(suffix,'');
+  const key=JSON.stringify([row.platform,text(data.channel,256),text(data.userId,128)||row.user,text(data.giftId,100)||label]);
+  const group=text(data.comboId,128);
+  const total=Number(data.comboTotal);
+  const cumulative=Number.isSafeInteger(total)&&total>0&&total<=1000000;
+  let state=combos.get(key);
+  if(!state || row.ts-state.row.ts>comboWindow || !(history.includes(state.row)||pending.includes(state.row))){
+    // A late final packet can arrive after the card expired or left the 50-row buffer.
+    const groups=state&&row.ts-state.row.ts<60000?state.groups:new Map();
+    if(row.ts-(state?.row.ts||0)>comboWindow)groups.delete('');
+    state={row,count:0,groups};
+  }
+  let delta=qty;
+  if(cumulative){
+    const prior=state.groups.get(group);
+    const previous=prior?.count||0;
+    // TikTok may omit a group id. The next open streak starts from zero.
+    const restart=!group && prior?.ended && !data.comboEnd;
+    delta=total-(restart?0:previous);
+    if(delta>=0)state.groups.set(group,{count:total,ended:!!data.comboEnd||(!restart&&delta===0&&!!prior?.ended)});
+    if(state.groups.size>32)state.groups.delete(state.groups.keys().next().value);
+    if(delta<=0)return true;
+  }
+  const target=state.row;
+  state.count+=delta;
+  target.ts=row.ts;
+  target.text=label+' ×'+state.count;
+  target.giftCount=state.count;
+  combos.delete(key);
+  combos.set(key,state);
+  if(combos.size>100)combos.delete(combos.keys().next().value);
+  if(target===row)return false;
+  if(pending.includes(target))moveLast(pending,target);
+  else {moveLast(history,target);giftChanges.delete(target);giftChanges.add(target);}
+  queueBatch();
+  return true;
+}
 const poll = { active: false, question: '', options: [], counts: [], voters: new Set() };
 const pollPayload = () => ({
   active: poll.active,
@@ -123,12 +175,19 @@ function emitConfig() {
 }
 function flush() {
   batchTimer=null;
+  for(const row of giftChanges){
+    if(!history.includes(row))continue;
+    broadcast({type:'gift-update',value:row});
+    if(highlighted===row)broadcast({type:'highlight',value:row});
+  }
+  giftChanges.clear();
   if(!pending.length) return;
   const rows=pending;
   pending=[];
   history.push(...rows);
   if(history.length>50) history.splice(0,history.length-50);
   broadcast({type:'rows',value:rows});
+  for(const row of rows)if(row.kind==='gift')broadcast({type:'alert',value:row});
 }
 const text=(s,n)=>typeof s==='string'?s.replace(/[\x00-\x1F\x7f\u202A-\u202E\u2066-\u2069]/g,' ').trim().slice(0,n):'';
 function validMediaUrl(u) {
@@ -166,6 +225,10 @@ function attachMedia(msgId, mediaUrl, mediaKind) {
     if (r.id === id) { r.media = media; r.mediaKind = kind; r.mediaPending = false; updatedHistory = true; }
   }
   if (updatedHistory) broadcast({type:'media', id, media, mediaKind:kind});
+  if(highlighted?.id===id){
+    Object.assign(highlighted,{media,mediaKind:kind,mediaPending:false});
+    broadcast({type:'highlight',value:highlighted});
+  }
 }
 function attachAvatar(msgId, avatarUrl, userMatch, platformMatch) {
   const avatar = typeof avatarUrl === 'string' && avatarUrl.length < 1500 && /^https:\/\//i.test(avatarUrl) ? avatarUrl : '';
@@ -208,10 +271,19 @@ function handlePollVote(row) {
   poll.counts[idx] = (poll.counts[idx] || 0) + 1;
   broadcast({type:'poll', value:pollPayload()});
 }
-function push(data) {
+function push(data,pinOnly=false) {
   if(!data || !platforms.includes(data.platform)) return;
   if(!['chat','gift','test'].includes(data.kind)) return;
-  const message=text(data.text,500);
+  let message=text(data.text,500);
+  if(data.platform==='lumni'&&data.kind==='chat'&&data.replyId&&!data.hasTarget){
+    const id=text(data.replyId,256);
+    const match=m=>m.platform==='lumni'&&m.kind==='chat'&&m.id===id;
+    const parent=pending.findLast(match)||history.findLast(match);
+    if(parent){
+      const handle='@'+parent.user.replace(/^@/,'').replace(/\s+/g,'_');
+      if(!message.toLowerCase().includes(handle.toLowerCase()))message=(handle+' '+message).slice(0,500);
+    }
+  }
   const media=validMediaUrl(data.media);
   const mediaPending=!!data.mediaPending && !media;
   const mediaKind=['gif','image'].includes(data.mediaKind)?data.mediaKind:'';
@@ -233,10 +305,10 @@ function push(data) {
       if(words.some(w=>low.includes(w))) return;
     }
   }
-  const rawId=text(data.id,300);
-  const key=data.platform+':'+data.kind+':'+rawId;
-  if(rawId && seen.has(key)) return;
-  if(rawId) seen.add(key);
+  const rawId=text(data.id,300)||crypto.randomUUID();
+  const key=JSON.stringify([data.platform,data.kind,text(data.channel,256),rawId,data.comboTotal||0,!!data.comboEnd]);
+  if(!pinOnly && seen.has(key)) return;
+  if(!pinOnly) seen.add(key);
   if(seen.size>1200) seen.delete(seen.values().next().value);
   let avatar='';
   if(typeof data.avatar==='string' && data.avatar.length<1500 && /^https:\/\//i.test(data.avatar)) avatar=data.avatar;
@@ -245,30 +317,38 @@ function push(data) {
   const row={id:rawId,platform:data.platform,kind:data.kind,user,text:message,
     level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,firstMsg:!!data.firstMsg,tags,emotes,avatar,
     media,mediaKind,mediaPending,ts:Date.now()};
+  if(pinOnly)return row;
+  if(row.kind==='gift' && mergeGift(row,data))return;
   pending.push(row);
   if (pending.length>50) pending.shift();
-  if (!batchTimer) batchTimer=setTimeout(flush,90);
-  if (row.kind==='gift') broadcast({type:'alert', value:row});
+  queueBatch();
   handlePollVote(row);
 }
 function clear() {
-  clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;
+  clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;nativePin=false;giftChanges.clear();combos.clear();
   mediaStore.clear();mediaBytes=0;
   broadcast({type:'clear'});
 }
-function setHighlight(cmd) {
-  let next = null;
-  if (cmd && cmd.row && typeof cmd.row === 'object') {
-    const rid = text(cmd.row.id, 300);
-    if (!highlighted || !rid || highlighted.id !== rid) next = cmd.row;
-  } else if (cmd && cmd.id) {
-    const rid = text(cmd.id, 300);
-    if (!highlighted || highlighted.id !== rid) {
-      next = history.find(r => r.id === rid) || pending.find(r => r.id === rid) || null;
-    }
-  }
-  highlighted = next;
-  broadcast({type:'highlight', value:highlighted});
+function showPin(next,isNative=false){
+  if(highlighted===next && nativePin===isNative)return;
+  highlighted=next;
+  nativePin=!!next&&isNative;
+  broadcast({type:'highlight',value:highlighted});
+}
+function setLumniPin(data){
+  if(!data){if(nativePin)showPin(null);return;}
+  const row=push({...data,kind:'chat',platform:'lumni'},true);
+  if(!row){if(nativePin)showPin(null);return;}
+  if(nativePin&&highlighted.id===row.id&&highlighted.text===row.text&&highlighted.user===row.user)return;
+  showPin(row,true);
+}
+function setHighlight(cmd){
+  const id=text(cmd?.row?.id||cmd?.id,300);
+  const platform=cmd?.row?.platform;
+  const match=r=>r.id===id&&(!platform||r.platform===platform);
+  const next=id&&!(highlighted&&match(highlighted))?
+    history.find(match)||pending.find(match)||null:null;
+  showPin(next);
 }
 function handlePollAction(body) {
   const act = String(body?.action || '');
@@ -357,6 +437,8 @@ function update(raw) {
     if (kkChanged) drop.add('kick');
     if (ytChanged) drop.add('youtube');
     if (twChanged) drop.add('twitch');
+    if(highlighted&&drop.has(highlighted.platform))showPin(null);
+    for(const [key,state] of combos)if(drop.has(state.row.platform))combos.delete(key);
     history=history.filter(m=>!drop.has(m.platform));
     pending=pending.filter(m=>!drop.has(m.platform));
     broadcast({type:'reset',value:history});
@@ -488,14 +570,23 @@ input.on('line',line=>{
     const cmd=JSON.parse(line);
     if(cmd.type==='clear') clear();
     if(cmd.type==='highlight') setHighlight(cmd);
+    if(cmd.type==='lumni-pin')setLumniPin(cmd.row);
+    if(cmd.type==='panel-gifts'&&typeof cmd.value==='boolean')update({panel:{gifts:cmd.value}});
     if(cmd.type==='phones'){
-      if(!mobile)mobile=require('./mobile.cjs').create(native,()=>({rows:history,style:presentation()}));
+      if(!mobile)mobile=require('./mobile.cjs').create(native,()=>({rows:history,style:presentation(),highlighted}));
       native({type:'adapters',items:mobile.adapters()});
     }
     if(cmd.type==='pair'&&mobile&&Number.isInteger(cmd.index))mobile.start(cmd.index);
     if(cmd.type==='unpair'&&mobile){mobile.stop();mobile=null;}
     if(cmd.type==='room' && ['off','open','room','live'].includes(cmd.value)) {
-      if(room!==cmd.value) {room=cmd.value;status();}
+      if(room!==cmd.value) {
+        room=cmd.value;
+        if(room==='off'||room==='open'){
+          setLumniPin(null);
+          for(const [k,v] of combos)if(v.row.platform==='lumni')combos.delete(k);
+        }
+        status();
+      }
     }
     if(cmd.type==='kick-status' && typeof cmd.account==='string' && ['waiting','live','offline','error'].includes(cmd.value)) {
       if(settings.kick.includes(cmd.account) && kick[cmd.account]!==cmd.value) {kick[cmd.account]=cmd.value;status();}
@@ -503,8 +594,8 @@ input.on('line',line=>{
     if(cmd.type==='media' && typeof cmd.id==='string') attachMedia(cmd.id, cmd.media, cmd.mediaKind);
     if(cmd.type==='media-fail' && typeof cmd.id==='string') failMedia(cmd.id, cmd.mediaKind);
     if(cmd.type==='avatar' && typeof cmd.avatar==='string') attachAvatar(cmd.id, cmd.avatar, cmd.user, 'kick');
-    if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'lumni'});
-    if (cmd.type==='kick' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'kick'});
+    if (cmd.type==='lumni' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,channel:cmd.channel,platform:'lumni'});
+    if (cmd.type==='kick' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,channel:cmd.channel,platform:'kick'});
     if (cmd.type==='youtube' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'youtube'});
     if (cmd.type==='twitch' && Array.isArray(cmd.rows)) for(const item of cmd.rows.slice(-50)) push({...item,platform:'twitch'});
   }catch{}

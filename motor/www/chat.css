@@ -124,3 +124,22 @@ body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw
 .poll-cnt{font-variant-numeric:tabular-nums;color:#86f5cd;font-size:.9em}
 .poll-foot{font-size:.8em;color:#aab8ca;margin-top:4px;display:flex;justify-content:space-between}
 @media(prefers-reduced-motion:reduce){.row.fresh{animation:none}}
+
+.stream .row.pinned{position:absolute;z-index:2;top:.64em;left:.66em;right:.66em;max-height:calc(100% - 1.28em);overflow:hidden}
+.stream.bar .row.pinned{top:auto;bottom:.66em;right:auto;max-width:52%}
+.pin-label{font:800 .67em/1.4 'Segoe UI',sans-serif;letter-spacing:.09em;color:var(--accent);margin-bottom:.28em}
+.gift-total{font-variant-numeric:tabular-nums;display:inline-block;border-radius:.42em;background:#ffda78;color:#34210b;padding:0 .36em;margin-left:.12em}
+.stream[data-theme=aurora] .row{background:linear-gradient(115deg,rgba(11,53,61,var(--alpha)),rgba(31,26,68,var(--alpha)));border:1px solid #6cead666;border-radius:1.3em .54em 1.3em .54em;box-shadow:inset .18em 0 #78e8cf}
+.stream[data-theme=aurora] .lm{--accent:#8cf5d3}
+.stream[data-theme=aurora] .avatar{background:#0b303a;border-color:#5cdbca}
+.stream[data-theme=lavanta] .row{--accent:#6935ae;color:#2b2046;background:rgba(245,239,255,var(--alpha));border:1px solid #d4bef7;border-radius:1.2em;box-shadow:0 .16em #ad8ed1}
+.stream[data-theme=lavanta] .avatar{background:#e8d9ff}
+.stream[data-theme=lavanta] .comment,.stream[data-theme=lavanta] .time{color:#2b2046;text-shadow:none}
+.stream[data-theme=lavanta] .tag{color:#703da6;background:#e6dbf8}
+.stream[data-theme=okyanus] .row{background:rgba(6,45,70,var(--alpha));border:0;border-left:.28em solid #4acafa;border-radius:.14em .94em .94em .14em}
+.stream[data-theme=okyanus] .lm{--accent:#83e8ff}
+.stream[data-theme=okyanus] .avatar{border-radius:.5em;background:#103654}
+.stream[data-theme=piksel] .row{font-family:Consolas,monospace;background:rgba(32,25,56,var(--alpha));border-radius:0;border:2px solid #9585bc;box-shadow:.16em .16em 0 #100e23}
+.stream[data-theme=piksel] .lm{--accent:#fbd466}
+.stream[data-theme=piksel] .avatar,.stream[data-theme=piksel] .gift-total{border-radius:0}
+.stream[data-theme=piksel] .name{letter-spacing:.035em;text-transform:uppercase}

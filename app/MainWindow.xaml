@@ -34,20 +34,31 @@
     </StackPanel>
    </Border>
    <Grid Grid.Row="1" ClipToBounds="True" Margin="6,4,6,3">
-    <Border x:Name="Welcome" Background="#EE141920" CornerRadius="10" Padding="19,17" VerticalAlignment="Center" Margin="7,0">
+    <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="*"/></Grid.RowDefinitions>
+    <Border x:Name="PinBar" Background="#F012302D" BorderBrush="#6486F5CD" BorderThickness="1" Padding="10,7" CornerRadius="9" Margin="4,1,4,5" Visibility="Collapsed">
+     <DockPanel>
+      <Button DockPanel.Dock="Right" Content="×" Click="DismissPin" ToolTip="Yerel sabitlemeyi kaldır" Background="Transparent" VerticalAlignment="Top" Padding="6,1"/>
+      <StackPanel>
+       <TextBlock x:Name="PinTitle" Foreground="#86F5CD" FontSize="12" FontWeight="Bold" TextTrimming="CharacterEllipsis"/>
+       <TextBlock x:Name="PinText" Foreground="White" Margin="0,3,0,0" TextWrapping="Wrap" MaxHeight="72" TextTrimming="CharacterEllipsis"/>
+      </StackPanel>
+     </DockPanel>
+    </Border>
+    <Border Grid.Row="1" x:Name="Welcome" Background="#EE141920" CornerRadius="10" Padding="19,17" VerticalAlignment="Center" Margin="7,0">
      <StackPanel>
       <TextBlock FontSize="16" FontWeight="SemiBold" Text="Sohbeti yayına ekle" Margin="0,0,0,9"/>
       <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19"><Run FontWeight="Bold" Foreground="#86F5CD">1.&#160;&#160;</Run>Lumni’den yayın odanı aç. TikTok, Kick, YouTube ve Twitch için OBS ve tema → Kanallar yolunu izle.</TextBlock>
       <TextBlock Foreground="#D4DCE7" TextWrapping="Wrap" LineHeight="19" Margin="0,7,0,0"><Run FontWeight="Bold" Foreground="#86F5CD">2.&#160;&#160;</Run>URL’yi kopyalayıp OBS’de Tarayıcı kaynağına yapıştır. Ölçüleri stüdyoda ayarla.</TextBlock>
      </StackPanel>
     </Border>
-    <ScrollViewer x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Bottom">
+    <ScrollViewer Grid.Row="1" x:Name="Scroll" VerticalScrollBarVisibility="Hidden" HorizontalScrollBarVisibility="Disabled" VerticalContentAlignment="Bottom">
      <StackPanel x:Name="Chat" VerticalAlignment="Bottom"/>
     </ScrollViewer>
    </Grid>
    <Border x:Name="Footer" Grid.Row="2" Background="#F314191F" Padding="10,5,14,5" CornerRadius="0,0,12,12" MouseLeftButtonDown="Drag">
     <DockPanel LastChildFill="True">
      <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+      <Button Content="Hediyeler ✓" x:Name="GiftBtn" Padding="6,3" FontSize="11" Click="ToggleGifts" ToolTip="Okuma panelinde hediyeleri göster veya gizle"/>
       <Button Content="Tümü" x:Name="FilterBtn" Padding="6,3" FontSize="11" Click="CycleFilter" ToolTip="Okuma paneli hızlı filtresi (Tümü / @Etiket / Hediye)"/>
       <Button Content="Ayır" x:Name="Detach" Padding="6,3" FontSize="11" Visibility="Collapsed" Click="Disconnect" ToolTip="Lumni bağlantısını kapat ve belleği boşalt"/>
       <Button Content="Sil" Background="Transparent" Foreground="#D5DCEA" Padding="6,3" FontSize="11" Click="Clear" ToolTip="Yerel sohbeti ve OBS görünümünü temizle"/>
