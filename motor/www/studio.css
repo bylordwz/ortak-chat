@@ -184,3 +184,9 @@ dialog button.primary{margin-top:14px}
 .serit .swatch:before{color:#80daff;background:#102439;border-radius:2px;padding-block:1px;border-bottom:2px solid}
 .cizgi .swatch{background:#6992cf}
 .cizgi .swatch:before{background:#f4faff;color:#0d488d;border:2px solid #0e192f;box-shadow:3px 3px #0e192f;border-radius:12px;transform:rotate(-4deg)}
+
+.desk-link{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding:9px 0 12px}
+.desk-link a{font-weight:650;color:var(--mint);text-decoration:none}
+.desk-link a:hover{text-decoration:underline}
+.adv-body label.commands{flex-direction:row;align-items:center;gap:8px}
+.commands input{accent-color:var(--mint);width:17px;height:17px}

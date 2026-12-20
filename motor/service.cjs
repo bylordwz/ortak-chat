@@ -14,7 +14,7 @@ const configDir = path.join(process.env.LOCALAPPDATA || require('node:os').homed
 const file = path.join(configDir, 'tercihler.json');
 const mediaToken = crypto.randomBytes(16).toString('hex');
 const platforms = ['lumni','tiktok','kick','youtube','twitch'];
-const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, firstMsgHighlight:true, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
+const defaults = {width:460, height:720, theme:'gece', font:'default', size:19, opacity:88, limit:7, duration:30, avatar:true, badges:true, gifts:true, media:true, motion:false, firstMsgHighlight:true, hideCommands:false, source:'all', ttsMode:'off', blockedWords:'', blockedUsers:'', customCss:'', tiktok:[], kick:[], youtube:[], twitch:[]};
 const panelDefaults = {theme:'gece', font:'default', size:16, opacity:88, bgOpacity:62, limit:24, duration:0, avatar:true, badges:true, gifts:true, media:true, bold:false, timestamps:false, source:'all'};
 const themes = ['gece','neon','kagit','terminal','seker','sade','kor','buz','retro','altin','orman','gunduz','aurora','lavanta','okyanus','piksel','hale','balon','arena','inci','bilet','kadife','serit','cizgi'];
 const fonts = ['default','segoe','arial','verdana','trebuchet','tahoma','georgia','consolas'];
@@ -56,7 +56,7 @@ function clean(raw) {
   if (!raw || typeof raw!=='object') return out;
   for (const [k,values] of Object.entries(options)) if (values.includes(raw[k])) out[k]=raw[k];
   for(const [k,[min,max]] of Object.entries(range)) if(Number.isFinite(raw[k])) out[k]=Math.min(max,Math.max(min,Math.round(raw[k])));
-  for (const k of ['avatar','badges','gifts','media','motion','firstMsgHighlight']) if (typeof raw[k]==='boolean') out[k]=raw[k];
+  for (const k of ['avatar','badges','gifts','media','motion','firstMsgHighlight','hideCommands']) if (typeof raw[k]==='boolean') out[k]=raw[k];
   if (typeof raw.blockedWords==='string') out.blockedWords=cleanCsv(raw.blockedWords);
   if (typeof raw.blockedUsers==='string') out.blockedUsers=cleanCsv(raw.blockedUsers);
   if (typeof raw.customCss==='string') out.customCss=cleanCss(raw.customCss);
@@ -156,11 +156,62 @@ function send(res, packet) {
   res.write('data: '+packet+'\n\n');
 }
 let mobile;
+
+// Only the local producer view sees the queue. Keep source rows server-side.
+let recent=[], lineup=[];
+const deskIds=new WeakMap();
+function summary(row){
+  if(!row)return null;
+  if(!deskIds.has(row))deskIds.set(row,crypto.randomUUID());
+  const {user,platform,kind,text,ts}=row;
+  return {key:deskIds.get(row),user,platform,kind,text,ts};
+}
+function deskState(){
+  return {type:'snapshot',rows:recent.map(summary),queue:lineup.map(summary),pin:summary(highlighted)};
+}
+function deskSend(event){
+  const data=JSON.stringify(event);
+  for(const [res,mode] of clients)if(mode==='desk')send(res,data);
+}
+function queueChanged(){deskSend({type:'queue',queue:lineup.map(summary)});}
+function manage({action,key}){
+  if(action==='unpin'){
+    if(!highlighted||summary(highlighted).key!==key)return false;
+    showPin(null);
+    return true;
+  }
+  const row=lineup.find(r=>summary(r).key===key)||recent.find(r=>summary(r).key===key);
+  if(!row)return false;
+  switch(action){
+    case 'add':
+      if(lineup.includes(row))return true;
+      if(lineup.length>=20)return false;
+      lineup.push(row);
+      break;
+    case 'remove':
+      lineup=lineup.filter(r=>r!==row);
+      break;
+    case 'next':
+      if(lineup[0]!==row)return false;
+      lineup.shift();
+      showPin(row);
+      break;
+    case 'show':
+      showPin(row);
+      return true;
+    default:return false;
+  }
+  queueChanged();
+  return true;
+}
+
 function broadcast(event, studioOnly=false) {
+  if(event.type==='highlight')deskSend({type:'pin',pin:summary(event.value)});
+  if(event.type==='gift-update')deskSend({type:'gift',row:summary(event.value)});
   if(mobile&&!studioOnly)mobile.publish(event);
   const data=JSON.stringify(event);
   process.stdout.write(data+'\n');
-  for(const [res,mode] of clients) if(!studioOnly || mode==='studio') send(res,data);
+  for(const [res,mode] of clients) if(mode!=='desk'&&(!studioOnly || mode==='studio')) send(res,data);
 }
 function status() {broadcast({type:'status',value:state()},true);}
 function presentation() {
@@ -170,7 +221,7 @@ function presentation() {
 function emitConfig() {
   broadcast({type:'style',value:presentation()});
   broadcast({type:'panel',value:settings.panel},true);
-  const data=JSON.stringify({type:'accounts',value:accountsPayload()});
+  const data=JSON.stringify({type:'accounts',value:accountsPayload(),filters:{blockedUsers:settings.blockedUsers,blockedWords:settings.blockedWords}});
   for(const [res,mode] of clients) if(mode==='studio') send(res,data);
 }
 function flush() {
@@ -185,6 +236,8 @@ function flush() {
   const rows=pending;
   pending=[];
   history.push(...rows);
+  recent=recent.concat(rows).slice(-200);
+  deskSend({type:'rows',rows:rows.map(summary)});
   if(history.length>50) history.splice(0,history.length-50);
   broadcast({type:'rows',value:rows});
   for(const row of rows)if(row.kind==='gift')broadcast({type:'alert',value:row});
@@ -275,6 +328,7 @@ function push(data,pinOnly=false) {
   if(!data || !platforms.includes(data.platform)) return;
   if(!['chat','gift','test'].includes(data.kind)) return;
   let message=text(data.text,500);
+  if(settings.hideCommands&&data.kind==='chat'&&/^![^!\s]/u.test(message))return;
   if(data.platform==='lumni'&&data.kind==='chat'&&data.replyId&&!data.hasTarget){
     const id=text(data.replyId,256);
     const match=m=>m.platform==='lumni'&&m.kind==='chat'&&m.id===id;
@@ -327,6 +381,8 @@ function push(data,pinOnly=false) {
 function clear() {
   clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;nativePin=false;giftChanges.clear();combos.clear();
   mediaStore.clear();mediaBytes=0;
+  recent=[];lineup=[];
+  deskSend(deskState());
   broadcast({type:'clear'});
 }
 function showPin(next,isNative=false){
@@ -439,6 +495,9 @@ function update(raw) {
     if (twChanged) drop.add('twitch');
     if(highlighted&&drop.has(highlighted.platform))showPin(null);
     for(const [key,state] of combos)if(drop.has(state.row.platform))combos.delete(key);
+    recent=recent.filter(m=>!drop.has(m.platform));
+    lineup=lineup.filter(m=>!drop.has(m.platform));
+    deskSend(deskState());
     history=history.filter(m=>!drop.has(m.platform));
     pending=pending.filter(m=>!drop.has(m.platform));
     broadcast({type:'reset',value:history});
@@ -450,6 +509,7 @@ function update(raw) {
   emitConfig();
 }
 const assets = {
+  '/yonet':'desk.html','/yonet/':'desk.html','/desk.css':'desk.css','/desk.js':'desk.js',
   '/':'studio.html','/obs':'obs.html','/obs/':'obs.html','/studio':'studio.html',
   '/highlight':'highlight.html','/highlight/':'highlight.html','/highlight.js':'highlight.js',
   '/alert':'alert.html','/alert/':'alert.html','/alert.js':'alert.js',
@@ -516,18 +576,19 @@ const server=http.createServer(async(req,res)=>{
     } catch { fail(400); }
     return;
   }
-  if(req.method==='GET' && (p==='/events'||p==='/studio-events')) {
-    const mode=p==='/events'?'obs':'studio';
+  if(req.method==='GET' && (p==='/events'||p==='/studio-events'||p==='/desk-events')) {
+    const mode=p==='/events'?'obs':p==='/desk-events'?'desk':'studio';
     if(clients.size>=24) return fail(503);
     res.writeHead(200,{'Content-Type':'text/event-stream; charset=utf-8','Connection':'keep-alive'});
     res.write('retry: 1800\n\n');
     clients.set(res,mode);
-    send(res,JSON.stringify({type:'init',style:presentation(),rows:history,highlighted,poll:pollPayload(),...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload()}:{})}));
+    if(mode==='desk')send(res,JSON.stringify(deskState()));
+    else send(res,JSON.stringify({type:'init',style:presentation(),rows:history,highlighted,poll:pollPayload(),...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload(),filters:{blockedUsers:settings.blockedUsers,blockedWords:settings.blockedWords}}:{})}));
     res.on('close',()=>{ clients.delete(res); if(mode==='obs') status(); });
     if(mode==='obs') status();
     return;
   }
-  if(req.method==='POST' && ['/save','/clear','/test','/highlight','/poll'].includes(p)) {
+  if(req.method==='POST' && ['/save','/clear','/test','/highlight','/poll','/desk'].includes(p)) {
     const ct=(req.headers['content-type']||'').split(';')[0].trim().toLowerCase();
     if(req.headers.origin!==origin || ct!=='application/json')return fail(403);
     try {
@@ -538,6 +599,7 @@ const server=http.createServer(async(req,res)=>{
         chunks.push(c);
       }
       const body=JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      if (p==='/desk'&&!manage(body))return fail(409);
       if (p==='/save') update(body);
       if (p==='/clear') clear();
       if (p==='/test') {

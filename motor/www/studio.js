@@ -1,7 +1,7 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const themeNames={gece:'Gece',neon:'Neon',kagit:'Kâğıt',terminal:'Terminal',seker:'Şeker',sade:'Sade',kor:'Kor',buz:'Buz',retro:'Retro',altin:'Altın',orman:'Orman',gunduz:'Gündüz',aurora:'Aurora',lavanta:'Lavanta',okyanus:'Okyanus',piksel:'Piksel',hale:'Hale',balon:'Balon',arena:'Arena',inci:'İnci',bilet:'Bilet',kadife:'Kadife',serit:'Şerit',cizgi:'Çizgi'};
-const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,firstMsgHighlight:true,source:'all',ttsMode:'off',blockedWords:'',blockedUsers:'',customCss:''};
+const defaults={width:460,height:720,theme:'gece',font:'default',size:19,opacity:88,limit:7,duration:30,avatar:true,badges:true,gifts:true,media:true,motion:false,firstMsgHighlight:true,hideCommands:false,source:'all',ttsMode:'off',blockedWords:'',blockedUsers:'',customCss:''};
 const panelDefaults={theme:'gece',font:'default',size:16,opacity:88,bgOpacity:62,limit:24,duration:0,avatar:true,badges:true,gifts:true,media:true,bold:false,timestamps:false,source:'all'};
 const samples=[
   ['lumni','Eylül','@Deniz bugün hangi haritadayız?',12,false],
@@ -11,11 +11,12 @@ const samples=[
   ['twitch','Kaan','Merhaba! Yayına yeni geldim',6,false,['İlk mesaj']]
 ].map(([platform,user,text,level,mod,tags])=>({platform,user,text,level,mod,tags:tags||[],kind:'chat',demo:true}));
 const ranges=['size','opacity','limit','duration','bgOpacity'];
-const checks=['avatar','media','badges','gifts','motion','bold','timestamps','firstMsgHighlight'];
+const checks=['avatar','media','badges','gifts','motion','bold','timestamps','firstMsgHighlight','hideCommands'];
 let config={...defaults},panelConfig={...panelDefaults},live=[],demo=true,accounts={tiktok:[],kick:[],youtube:[],twitch:[]},pollState={active:false,question:'',options:[],total:0},pin=null,connected=false,saveTimer,toastTimer,revision=0,dirty=false,saving=false;
 let activeTarget=new URLSearchParams(location.search).get('tab')==='panel'?'panel':'obs';
 const current=()=>activeTarget==='panel'?panelConfig:config;
 const preview=makeStream($('preview'),{onSelect:async row=>{
+ if(row.demo)return toast('Vurgulamak için Canlı sekmesinden bir mesaj seç.');
  try{await post('/highlight',{row});}catch{toast('Vurgulama gönderilemedi.');}
 }});
 const eventSource=new EventSource('/studio-events');
@@ -47,6 +48,11 @@ function show() {
  $('empty').hidden=demo||!!$('preview').childElementCount;
 }
 new MutationObserver(()=>$('empty').hidden=demo||!!$('preview').childElementCount).observe($('preview'),{childList:true});
+$('deskCopy').onclick=async()=>{
+ const url=location.origin+'/yonet';
+ try{await navigator.clipboard.writeText(url);toast('OBS özel tarayıcı paneli adresi kopyalandı.');}
+ catch{toast(url);}
+};
 $('sample').onclick=()=>{demo=true;show();};$('real').onclick=()=>{demo=false;show();};
 function paint(){
  const isPanel=activeTarget==='panel';
@@ -283,15 +289,15 @@ eventSource.onmessage=e=>{
  switch(m.type){
   case 'init':connected=true;accounts=normAccounts(m.accounts);state(m.state);live=m.rows;
     if(m.poll){pollState=m.poll;paintPoll();}
-    pin=m.highlighted||null;
+    pin=m.highlighted||null;$('clearHighlight').hidden=!pin;
     if(!dirty){
-      config={...defaults,...m.style};
+      config={...defaults,...m.style,...m.filters};
       if(m.panel)panelConfig={...panelDefaults,...m.panel};
       $('save').textContent='Otomatik kayıt açık';
     }else save();
     paint();break;
-  case 'accounts':accounts=normAccounts(m.value);break;
-  case 'style':if(!dirty){config={...defaults,...m.value};paint();}break;
+  case 'accounts':accounts=normAccounts(m.value);if(!dirty&&m.filters){Object.assign(config,m.filters);paint();}break;
+  case 'style':if(!dirty){config={...config,...m.value};paint();}break;
   case 'panel':if(!dirty){panelConfig={...panelDefaults,...m.value};paint();}break;
   case 'gift-update':
     live=live.filter(r=>r.platform!==m.value.platform||r.id!==m.value.id).concat(m.value).slice(-50);

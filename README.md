@@ -8,11 +8,28 @@ Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows 
 
 ## Windows ve OBS
 
-1. GitHub Releases bölümündeki **OrtakChat-2.9.0-Windows-x64.zip** dosyasını indir ve tamamını bir klasöre çıkar.
+1. **OrtakChat-2.10.0-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
 Uygulama açıkken [yayın stüdyosundan](http://localhost:4850/) ayarları değiştirebilirsin. Örnek sekmesi yalnızca stüdyoda görünür. **OBS’ye test gönder** düğmesi yerel kaynağa sekiz saniyelik bir mesaj ekler.
+
+### Sohbet yönetimi
+
+OBS ve tema → Sohbeti yönet yoluyla veya [yönetim ekranı](http://localhost:4850/yonet)
+adresinden aç. Bu adresi OBS'de özel tarayıcı paneli olarak kullan.
+Yayın sahnesine sohbet eklemek için /obs adresini kullanmaya devam et.
+
+Son 200 mesajda isim veya metin ara. Sorular filtresi soru işareti olan
+mesajları gösterir. Duraklat yalnızca açık yönetim ekranını durdurur.
+**+ Sıraya** ile en fazla 20 mesaj seç. Sıradakini göster ilk mesajı sıradan
+alıp yayına sabitler. Kaldır ile sabitlemeyi bitir. Açık yönetim ekranları
+aynı sırayı paylaşır. Sohbeti temizlemek veya uygulamayı kapatmak sırayı siler.
+
+Gelişmiş bölümünde !komut filtresini açarsan !puan gibi yeni mesajlar
+tüm ekranlarda gizlenir. Bu ayar başlangıçta kapalıdır.
+
+### Yayın kaynakları
 
 | Kaynak | OBS adresi |
 | --- | --- |
