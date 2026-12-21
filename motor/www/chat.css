@@ -233,3 +233,9 @@ body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw
 .stream[data-theme=cizgi] .avatar{background:#ffe461;border:.11em solid #0e192f}
 .stream[data-theme=cizgi] .comment{font-weight:750}
 .stream[data-theme=serit] .by :is(.name,.tag,.label){max-width:calc(100% - .6em)}
+
+.admin-mark{display:inline-block;width:1.08em;height:1.08em;flex:none;vertical-align:middle;background:url('/admin.svg') center/contain no-repeat}
+.stream .row .admin-name{display:inline-flex;min-width:0;max-width:100%;align-items:center;gap:.19em;vertical-align:middle}
+.stream .row .admin-name .name{min-width:0}
+.stream[data-theme=hale] .admin-name{order:-1;max-width:calc(100% - 1.6em)}
+.stream[data-theme=hale] .admin-name .name{max-width:100%}

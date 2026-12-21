@@ -78,6 +78,11 @@ namespace OrtakChat {
     return "";
   }
 
+  static bool Flag(Dictionary<string,object> d,string key){
+    if(!d.TryGetValue(key,out var value))return false;
+    return Equals(value,true)||Value(d,key)=="1"||string.Equals(Value(d,key),"true",StringComparison.OrdinalIgnoreCase);
+  }
+
   static string Limit(string s, int n) => s.Length <= n ? s : s.Substring(0, n);
 
   static bool IsVisualMediaType(string mt, out string mediaKind) {
@@ -206,7 +211,10 @@ namespace OrtakChat {
           if (UuidRx.IsMatch(uid)) avatar = "https://app.lumni.live/api/kisi-foto/" + uid.ToLowerInvariant();
         }
         int.TryParse(Value(d, "level"), NumberStyles.Integer, CultureInfo.InvariantCulture, out var level);
-        var role = Value(d, "role");
+        var role = Value(d, "role").Trim().ToLowerInvariant();
+        if(role=="")role=Value(d,"rol").Trim().ToLowerInvariant();
+        bool isAdmin=role=="admin"||role=="administrator"||role=="yonetici"||role=="yönetici"||
+          Flag(d,"is_admin")||Flag(d,"admin");
         var id = Value(d, "id");
         if (id.Length == 0) {
           var ca = Value(d, "created_at");
@@ -225,7 +233,7 @@ namespace OrtakChat {
         }
         output.Add(new {
           kind, id = safeId, text = Limit(text, 500), user = Limit(name, 50), level,
-          avatar = Limit(avatar, 1499), mod = role == "5" || role == "10",
+          avatar = Limit(avatar, 1499), mod = isAdmin || role == "5" || role == "10" || role=="mod" || role=="moderator" || Flag(d,"is_mod")||Flag(d,"is_moderator"),
           tags = tags.ToArray(),
           userId = kind == "gift" ? Limit(Value(d,"user_id"),128) : "",
           hasTarget, replyId = Limit(Value(d,"reply_to_id"),256),
@@ -526,9 +534,14 @@ namespace OrtakChat {
     }
     var result=await Run("fill");
     if(result!="ready")return result;
-    await Task.Delay(130);
-    if(released||(lastSentState!="live"&&lastSentState!="room")||view.Source?.AbsoluteUri!=url)return "room";
-    return await Run("send");
+    // React creates the chat-send button only once the field has text.
+    for(int i=0;i<12;i++){
+      await Task.Delay(100);
+      if(released||(lastSentState!="live"&&lastSentState!="room")||view.Source?.AbsoluteUri!=url)return "room";
+      result=await Run("send");
+      if(result!="waiting")return result;
+    }
+    return "waiting";
   }
 
   public RoomWindow(MainWindow main) {
@@ -629,6 +642,8 @@ namespace OrtakChat {
       };
       web.NavigationStarting += (s, e) => { ResetRoomTracking(); };
       await web.AddScriptToExecuteOnDocumentCreatedAsync(BridgeScript);
+      using(var reader=new System.IO.StreamReader(typeof(RoomWindow).Assembly.GetManifestResourceStream("LumniBadges.js")))
+        await web.AddScriptToExecuteOnDocumentCreatedAsync(reader.ReadToEnd());
       if (released) return;
       await web.CallDevToolsProtocolMethodAsync("Network.enable", "{\"maxTotalBufferSize\":1048576,\"maxResourceBufferSize\":65536}");
       if (released) return;
@@ -658,6 +673,12 @@ namespace OrtakChat {
       var msg = js.Deserialize<Dictionary<string, object>>(raw);
       if (msg == null || !msg.TryGetValue("kind", out var kObj) || !(kObj is string kind)) return;
 
+      if(kind=="room-badges"){
+        if(view.Source.Host=="app.lumni.live"&&Uri.TryCreate(e.Source,UriKind.Absolute,out var senderUri)&&
+           senderUri.Host=="app.lumni.live"&&senderUri.Scheme=="https"&&msg.TryGetValue("ids",out var ids)&&ids is IList list)
+          controller.Send(new{type="lumni-badges",ids=list.OfType<string>().Where(id=>id.Length>0&&id.Length<=256).Take(100).ToArray()});
+        return;
+      }
       if (kind == "media-url") {
         var id = msg.TryGetValue("id", out var iObj) ? iObj as string ?? "" : "";
         var url = msg.TryGetValue("url", out var uObj) ? uObj as string ?? "" : "";

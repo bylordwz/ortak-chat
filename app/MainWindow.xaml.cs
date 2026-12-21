@@ -248,6 +248,13 @@ namespace OrtakChat {
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
         case "style":look=json.ConvertToType<Look>(m["value"]);break;
         case "panel":panel=json.ConvertToType<PanelLook>(m["value"]);ApplyShell();Redraw();break;
+        case "moderators":
+          var modIds=new HashSet<string>(json.ConvertToType<string[]>(m["ids"]));
+          bool changed=false;
+          foreach(var r in rows)if(r.platform=="lumni"&&modIds.Contains(r.id)&&!r.mod){r.mod=true;changed=true;}
+          if(pinnedRow?.platform=="lumni"&&modIds.Contains(pinnedRow.id)){pinnedRow.mod=true;changed=true;}
+          if(changed)Redraw();
+          break;
         case "projection":
           projected=m["value"] is Dictionary<string,object> currentMedia?currentMedia["media"] as string:"";
           StopProjection.Visibility=string.IsNullOrEmpty(projected)?Visibility.Collapsed:Visibility.Visible;
@@ -481,6 +488,16 @@ namespace OrtakChat {
     }
     if(last<msg.Length)AppendPlainTaggedRuns(tb,msg.Substring(last),bold,light);
   }
+  static FrameworkElement AdminMark(double size){
+    var art=new Canvas{Width=24,Height=24};
+    art.Children.Add(new System.Windows.Shapes.Path{
+      Data=Geometry.Parse("M12 1 L22 5 L22 12 Q21 19 12 23 Q3 19 2 12 L2 5 Z"),
+      Fill=ColorBrush("#FFD270"),Stroke=ColorBrush("#83510A"),StrokeThickness=1});
+    art.Children.Add(new System.Windows.Shapes.Path{
+      Data=Geometry.Parse("M7 12 L10.5 15.5 L17 8.5"),Stroke=ColorBrush("#382500"),StrokeThickness=2.6});
+    return new Viewbox{Child=art,Width=size,Height=size,Margin=new Thickness(4,0,3,0),
+      ToolTip="Admin / Moderatör",VerticalAlignment=VerticalAlignment.Center};
+  }
   Border Card(ChatRow r) {
     var theme=panel.theme??"gece";
     if(!colors.TryGetValue(theme,out var pal))pal=colors["gece"];
@@ -562,7 +579,9 @@ namespace OrtakChat {
       text.Inlines.Add(new Run(stamp+"  "){FontSize=Math.Max(10,fontSize*0.78),Foreground=ColorBrush(light?"#4E5968":"#9AA8BC")});
     }
     string prefix=plat=="tiktok"?"♪  ":plat=="kick"?"K  ":plat=="youtube"?"▶  ":plat=="twitch"?"T  ":"✦  ";
-    string badges=panel.badges?((r.mod?"MOD  ":"")+(r.level>0?"★"+r.level+"  ":"")):"";
+    string badges=panel.badges&&r.level>0?"★"+r.level+"  ":"";
+    bool showAdmin=panel.badges&&r.mod;
+    double markSize=Math.Max(15,Math.Min(28,panel.nameSize>0?panel.nameSize:fontSize));
     var username=r.user??"İzleyici";
     if(hale){
       var header=new WrapPanel{Margin=new Thickness(0,0,0,fontSize*.42)};
@@ -573,17 +592,19 @@ namespace OrtakChat {
           Foreground=ColorBrush("#FFE3DD"),TextTrimming=TextTrimming.CharacterEllipsis,
           MaxWidth=Math.Max(52,ActualWidth-fontSize*(panel.avatar?6.5:3.5)-55)}
       });
+      if(showAdmin)header.Children.Add(AdminMark(markSize));
       header.Children.Add(new TextBlock{Text=prefix+badges,FontWeight=FontWeights.Bold,FontSize=fontSize*.8,
         Foreground=accent,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(7,0,0,0)});
       contentStack.Children.Add(header);
     }else{
       if(theme=="arena"||theme=="cizgi")username=username.ToUpper(TrCulture);
       if(theme=="inci")username+=" ♡";
-      var nameRun=new Run(prefix+badges+username+"  "){FontWeight=FontWeights.Bold,Foreground=accent};
+      var nameRun=new Run(prefix+badges+username+(showAdmin?"":"  ")){FontWeight=FontWeights.Bold,Foreground=accent};
       if(panel.nameSize>0)nameRun.FontSize=panel.nameSize;
       if(theme=="arena"||theme=="kadife"||theme=="cizgi")nameRun.FontStyle=FontStyles.Italic;
       if(theme=="kadife"&&panel.font=="default")nameRun.FontFamily=new FontFamily("Georgia");
       text.Inlines.Add(nameRun);
+      if(showAdmin)text.Inlines.Add(new InlineUIContainer(AdminMark(markSize)){BaselineAlignment=BaselineAlignment.Center});
     }
     if(panel.badges&&r.tags!=null&&r.tags.Length>0){
       var tagFg=ColorBrush(light?"#C94A00":"#FFA94D");
@@ -750,7 +771,11 @@ namespace OrtakChat {
     bool show=pin!=null&&(panel.source=="all"||panel.source==pin.platform)&&(panel.gifts||pin.kind!="gift");
     PinBar.Visibility=show?Visibility.Visible:Visibility.Collapsed;
     PinTitle.FontSize=panel.nameSize>0?panel.nameSize:12;
-    PinTitle.Text=show?"📌 SABİTLENDİ   ·   "+pin.user:"";
+    PinTitle.Inlines.Clear();
+    if(show){
+      PinTitle.Inlines.Add(new Run("📌 SABİTLENDİ   ·   "+pin.user));
+      if(pin.mod&&panel.badges)PinTitle.Inlines.Add(new InlineUIContainer(AdminMark(PinTitle.FontSize+2)){BaselineAlignment=BaselineAlignment.Center});
+    }
     PinText.Text=show?(string.IsNullOrEmpty(pin.text)?"[Medya]":pin.text):"";
     PinText.FontSize=Math.Min(22,panel.size);
     Chat.Children.Clear();
@@ -793,7 +818,12 @@ namespace OrtakChat {
       }else if(result=="room")PostStatus.Text="Lumni’de yayın odana gir ve sohbetin bağlanmasını bekle.";
       else if(result=="draft")PostStatus.Text="Lumni’de yazılı bir taslak var. Önce onu kontrol et.";
       else if(result=="length")PostStatus.Text="Mesaj Lumni sınırını aşıyor. Kısaltıp tekrar dene.";
-      else PostStatus.Text="Gönderilemedi. Lumni penceresindeki mesaj alanını kontrol et.";
+      else if(result=="field")PostStatus.Text="Kanala yaz alanı bulunamadı. Lumni’de yayın sohbetini aç.";
+      else if(result=="disabled")PostStatus.Text="Lumni yazmaya izin vermiyor. Oturumunu ve oda izinlerini kontrol et.";
+      else if(result=="dialog"||result=="ambiguous")PostStatus.Text="Lumni’de açık pencereyi kapatıp tek yayın sohbeti seç.";
+      else if(result=="waiting")PostStatus.Text="Gönder düğmesi açılmadı. Mesajı Lumni’deki taslaktan kontrol et.";
+      else if(result=="changed")PostStatus.Text="Lumni’deki metin değişti. Taslağı kontrol et.";
+      else PostStatus.Text="Gönderim doğrulanamadı. Tekrar denemeden önce odayı kontrol et.";
     }catch{PostStatus.Text="Gönderim doğrulanamadı. Tekrar denemeden önce odayı kontrol et.";}
     finally{PostBtn.IsEnabled=true;Draft.IsReadOnly=false;}
   }

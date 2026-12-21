@@ -311,6 +311,10 @@ eventSource.onmessage=e=>{
   case 'accounts':accounts=normAccounts(m.value);if(!dirty&&m.filters){Object.assign(config,m.filters);paint();}break;
   case 'style':if(!dirty){config={...config,...m.value};paint();}break;
   case 'panel':if(!dirty){panelConfig={...panelDefaults,...m.value};paint();}break;
+  case 'moderators':
+    for(const r of live)if(r.platform==='lumni'&&m.ids.includes(r.id))r.mod=true;
+    if(!demo)preview.moderators(m.ids);
+    break;
   case 'delete':live=live.filter(r=>r.id!==m.id||r.platform!==m.platform);if(!demo)preview.remove(m.platform,m.id);break;
   case 'gift-update':
     live=live.filter(r=>r.platform!==m.value.platform||r.id!==m.value.id).concat(m.value).slice(-50);

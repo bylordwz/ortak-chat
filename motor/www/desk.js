@@ -37,6 +37,12 @@ function copy(row){
  const card=element('div','','copy');
  const who=element('div','','who');
  who.append(element('small',names[row.platform],row.platform),element('bdi',row.user),element('time',clock.format(row.ts)));
+ if(row.mod){
+  const badge=element('span','','admin-mark');
+  badge.setAttribute('role','img');
+  badge.title='Admin / Moderatör';badge.setAttribute('aria-label',badge.title);
+  who.querySelector('bdi').after(badge);
+ }
  const text=element('div',row.text||'Medya mesajı');
  text.dir='auto';
  card.append(who,text);
@@ -78,7 +84,7 @@ function list(root,items,empty,inQueue=false){
  let cursor=root.firstChild;
  for(const r of items){
   const added=keys.has(r.key);
-  const state=JSON.stringify([r.text,r.media,added,pin?.key===r.key]);
+  const state=JSON.stringify([r.text,r.media,r.mod,added,pin?.key===r.key]);
   let n=old.get(r.key);
   if(!n||n.dataset.state!==state){
    n=card(r,inQueue,added);
@@ -142,6 +148,9 @@ stream.onmessage=({data})=>{
   case 'rows':
    rows=rows.concat(m.rows).slice(-200);
    if(paused)unread+=m.rows.length;
+   break;
+  case 'moderators':
+   for(const r of [...rows,...queue,...(paused||[])])if(r.platform==='lumni'&&m.ids.includes(r.id))r.mod=true;
    break;
   case 'preview':
   case 'gift':

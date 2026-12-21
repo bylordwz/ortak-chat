@@ -50,3 +50,5 @@ footer,[hidden]{display:none!important}
  nav button{font-size:12px;padding:5px 6px}
 }
 @media(max-height:450px){header{display:none}.title{padding:4px 0}nav{margin:3px 0}.meta{padding:0}#pin{max-height:26%}}
+
+.admin-mark{display:inline-block;width:1.08em;height:1.08em;flex:none;vertical-align:middle;background:url('/admin.svg') center/contain no-repeat}

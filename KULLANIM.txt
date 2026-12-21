@@ -1,4 +1,4 @@
-ORTAK CHAT 2.11.1  |  Windows x64
+ORTAK CHAT 2.11.2  |  Windows x64
 Lumni, TikTok, Kick, YouTube ve Twitch sohbetini tek pencerede izle, OBS'ye ekle.
 
 İLK AÇILIŞ
@@ -31,6 +31,26 @@ Sohbet boşsa OBS görüntüsü tamamen şeffaftır. Stüdyodaki Örnek sekmesi
 yayını etkilemez. OBS'ye test gönder düğmesi tarayıcı kaynağına 8 saniye
 boyunca bir test mesajı ekler. Yayında kullanırsan izleyiciler de görür.
 Bu düğme yayın platformlarına mesaj göndermez.
+
+YAPAY ZEKÂ İLE AYARLAR
+
+Yapay zekâ asistanına bu klasördeki AGENTS.md dosyasını göster.
+Örnek istek: OBS için Hale temasını ayarla. İsimleri 24 piksel yap.
+Okuma panelini değiştirme. Önce farkları göster.
+Ayar aracı yalnızca Ortak Chat açıkken çalışır.
+
+LUMNİ SOHBETİ VE YETKİLİ SİMGESİ
+
+Windows panelinde Yaz → Gönder, Lumni’nin açık yayın odasındaki
+“Kanala yaz” alanını kullanır. Gönder düğmesi metin girildikten sonra
+belirirse uygulama en fazla 1,2 saniye bekler. Var olan taslağı değiştirmez.
+Özel mesaj ve grup kutularına yazmaz. Düğmeye basılması mesajın platform
+tarafından kabul edildiği anlamına gelmez. Teslimi Lumni’de kontrol et.
+
+Admin ve moderatör olarak bildirilen kullanıcıların isimlerinin sağında
+altın kalkan görünür. OBS ve Windows paneli için Görünüm → Rozetler
+ayarını ayrı ayrı açabilirsin. Lumni’de rol bilgisi gelmezse uygulama
+yayın sohbetindeki moderatör işaretini mesaj numarasıyla eşleştirir.
 
 GÖRSEL ÖNİZLEME VE OBS
 

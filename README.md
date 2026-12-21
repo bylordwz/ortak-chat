@@ -6,7 +6,22 @@ Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows 
 
 [Windows ve Android sürümlerini indir](https://github.com/bylordwz/ortak-chat/releases/latest)
 
-## Windows 2.11.1
+## Windows 2.11.2
+
+### Lumni sohbeti ve yetkili simgesi
+
+Windows panelinde Yaz → Gönder, Lumni’nin açık yayın odasındaki
+“Kanala yaz” alanını kullanır. Gönder düğmesi metin girildikten sonra
+belirirse uygulama en fazla 1,2 saniye bekler. Var olan taslağı değiştirmez.
+Özel mesaj ve grup kutularına yazmaz. Düğmeye basılması mesajın platform
+tarafından kabul edildiği anlamına gelmez. Teslimi Lumni’de kontrol et.
+
+Admin ve moderatör olarak bildirilen kullanıcıların isimlerinin sağında
+altın kalkan görünür. OBS ve Windows paneli için Görünüm → Rozetler
+ayarını ayrı ayrı açabilirsin. Lumni’de rol bilgisi gelmezse uygulama
+yayın sohbetindeki moderatör işaretini mesaj numarasıyla eşleştirir.
+
+![Hale temasında yetkili simgesi, seviye ve Türkçe karakterler](docs/rozet.png)
 
 ### Görsel önizleme ve OBS
 
@@ -64,9 +79,17 @@ durur. Gönderim sonucunu Lumni üzerinden kontrol et.
 
 ![Hale, Balon, Arena, İnci, Bilet, Kadife, Şerit ve Çizgi](docs/temalar.png)
 
+## Yapay zekâ ile yayın ayarları
+
+[AGENTS.md](AGENTS.md) dosyası, aynı bilgisayardaki yapay zekâ araçları için kullanım rehberidir. Windows paketinde uygulama açıkken paket klasöründen şu örneği çalıştırabilirsin.
+
+    .\motor\node.exe .\motor\ayar.cjs preview obs.theme=hale obs.size=20 panel.bold=true
+
+Önizleme ayarları değiştirmez. Değişiklik için preview yerine apply, son araç işlemini geri almak için undo kullan. Araç Ortak Chat'in OBS kaynağını ve okuma panelini ayarlar. Hesap ve mesaj verilerini döndürmez.
+
 ## Windows ve OBS
 
-1. **OrtakChat-2.11.1-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
+1. **OrtakChat-2.11.2-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 
@@ -176,6 +199,8 @@ npm.cmd ci --prefix motor --ignore-scripts
 npm.cmd test --prefix motor
 node tests/desk.cjs
 node tests/preview.cjs
+node tests/encoding.cjs
+node tests/settings.cjs
 node tests/tiktok.cjs
 powershell.exe -NoProfile -File tests/Lumni.ps1
 ```

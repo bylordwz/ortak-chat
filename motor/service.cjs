@@ -160,6 +160,26 @@ function send(res, packet) {
 let mobile;
 
 // Only the local producer view sees the queue. Keep source rows server-side.
+const roomMods=new Map();
+function updateModerators(ids){
+  const now=Date.now();
+  for(const [id,at] of roomMods)if(now-at>15000)roomMods.delete(id);
+  const keys=new Set(ids.filter(id=>typeof id==='string'&&id.length<=256).slice(0,100));
+  for(const id of keys)roomMods.set(id,now);
+  while(roomMods.size>300)roomMods.delete(roomMods.keys().next().value);
+  const changed=new Set();
+  for(const r of [highlighted,...pending,...recent,...lineup]){
+    if(r?.platform!=='lumni'||!keys.has(r.id)||r.mod)continue;
+    r.mod=true;
+    changed.add(r.id);
+  }
+  if(changed.size){
+    const event={type:'moderators',ids:[...changed]};
+    broadcast(event);
+    deskSend(event);
+    if(highlighted?.platform==='lumni'&&changed.has(highlighted.id))broadcast({type:'highlight',value:highlighted});
+  }
+}
 let recent=[], lineup=[], projection=null;
 function projectionState(){
   return projection?{id:projection.id,platform:projection.platform,media:projection.media}:null;
@@ -185,7 +205,7 @@ function summary(row){
   if(!deskIds.has(row))deskIds.set(row,crypto.randomUUID());
   const {user,platform,kind,text,ts}=row;
   const media=row.media?.startsWith('/media/')?row.media:'';
-  return {key:deskIds.get(row),user,platform,kind,text,ts,media};
+  return {key:deskIds.get(row),id:row.id,mod:row.mod,user,platform,kind,text,ts,media};
 }
 function deskState(){
   return {type:'snapshot',projection:projectionState(),rows:recent.map(summary),queue:lineup.map(summary),pin:summary(highlighted)};
@@ -398,7 +418,7 @@ function push(data,pinOnly=false) {
   let tags=Array.isArray(data.tags)?data.tags.map(t=>text(t,20)).filter(Boolean).slice(0,3):[];
   if(!settings.firstMsgHighlight) tags=tags.filter(t=>t!=='İlk mesaj');
   const row={id:rawId,platform:data.platform,kind:data.kind,user,text:message,
-    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod,firstMsg:!!data.firstMsg,tags,emotes,avatar,
+    level:Math.min(999,Math.max(0,Math.floor(Number(data.level)||0))),mod:!!data.mod||(data.platform==='lumni'&&Date.now()-(roomMods.get(rawId)||0)<15000),firstMsg:!!data.firstMsg,tags,emotes,avatar,
     media,mediaKind,mediaPending,ts:Date.now()};
   if(pinOnly)return row;
   if(row.kind==='gift' && mergeGift(row,data))return;
@@ -447,7 +467,7 @@ function clear() {
   if(projection)project(null);
   clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;nativePin=false;giftChanges.clear();combos.clear();
   mediaStore.clear();mediaBytes=0;
-  recent=[];lineup=[];
+  roomMods.clear();recent=[];lineup=[];
   deskSend(deskState());
   broadcast({type:'clear'});
 }
@@ -582,9 +602,12 @@ const assets = {
   '/highlight':'highlight.html','/highlight/':'highlight.html','/highlight.js':'highlight.js',
   '/alert':'alert.html','/alert/':'alert.html','/alert.js':'alert.js',
   '/poll':'poll.html','/poll/':'poll.html','/poll.js':'poll.js',
-  '/chat.css':'chat.css','/studio.css':'studio.css','/chat.js':'chat.js','/studio.js':'studio.js','/logo.svg':'logo.svg'
+  '/chat.css':'chat.css','/studio.css':'studio.css','/chat.js':'chat.js','/studio.js':'studio.js','/logo.svg':'logo.svg','/admin.svg':'admin.svg'
 };
 const types={html:'text/html',css:'text/css',js:'text/javascript',svg:'image/svg+xml'};
+const manageSettings=require('./settings.cjs').create({
+  defaults,panelDefaults,range,panelRange,options,get:()=>settings,update
+});
 const server=http.createServer(async(req,res)=>{
   res.setHeader('Cache-Control','no-store');
   res.setHeader('X-Content-Type-Options','nosniff');
@@ -597,6 +620,25 @@ const server=http.createServer(async(req,res)=>{
   let url;
   try { url = new URL(req.url,origin); } catch {return fail(400);}
   const p=url.pathname;
+  if(req.method==='POST'&&p==='/settings'){
+    if(req.headers.origin||req.headers['x-ortak-settings']!=='1'||req.headers['content-type']!=='application/json')return fail(403);
+    const chunks=[];
+    let length=0;
+    res.setHeader('Content-Type','application/json; charset=utf-8');
+    try{
+      for await(const chunk of req){
+        length+=chunk.length;
+        if(length>8192){res.statusCode=413;res.end(JSON.stringify({error:'En fazla 8192 bayt.'}));return;}
+        chunks.push(chunk);
+      }
+      const result=manageSettings(JSON.parse(Buffer.concat(chunks).toString('utf8')));
+      res.end(JSON.stringify(result));
+    }catch(e){
+      res.statusCode=400;
+      res.end(JSON.stringify({error:e.code||e instanceof SyntaxError?'Ayar dosyası okunamadı veya kaydedilemedi.':e.message}));
+    }
+    return;
+  }
   if (req.method==='GET' && Object.hasOwn(assets,p)) {
     const name=assets[p];
     try {
@@ -698,6 +740,7 @@ input.on('line',line=>{
   if(line.length>100000)return;
   try {
     const cmd=JSON.parse(line);
+    if(cmd.type==='lumni-badges'&&Array.isArray(cmd.ids))updateModerators(cmd.ids);
     if(cmd.type==='projection'&&!selectProjection(cmd))native({type:'projection-error'});
     if(cmd.type==='delete')removeMessage(cmd.platform,cmd.id);
     if(cmd.type==='clear') clear();

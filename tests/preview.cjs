@@ -38,17 +38,48 @@ let browser,server;
  browser=await chromium.launch({channel:'msedge',headless:true});
  const ctx=await browser.newContext({viewport:{width:1280,height:940}});
  const mock=await ctx.newPage();
- await mock.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:'<form><textarea placeholder="Sohbete yaz"></textarea><button type="button" onclick="window.sent=true">Gönder</button></form>'}));
+ const fixture='<meta charset="utf-8"><div data-livebar><div data-yazi-kutusu><textarea aria-label="Kanala yaz" placeholder="Kanala yaz…"></textarea></div></div><div data-testid="dm-input"><textarea placeholder="Mesaj yaz"></textarea></div>';
+ await mock.route('**/*',r=>r.fulfill({contentType:'text/html; charset=utf-8',body:fixture}));
  const room='https://app.lumni.live/test-room';
  await mock.goto(room);
  const script=fs.readFileSync(path.join(__dirname,'../app/LumniComposer.js'),'utf8');
- const run=phase=>mock.evaluate('('+script+'\n)("Selam","'+phase+'",location.href)');
+ const letters='İ ı Ş ş Ğ ğ Ç ç Ö ö Ü ü';
+ const run=phase=>mock.evaluate('('+script+'\n)('+JSON.stringify(letters)+',"'+phase+'",location.href)');
+ await mock.evaluate(()=>{
+  const input=document.querySelector('[data-livebar] textarea');
+  input.addEventListener('input',()=>{
+   window.typed=input.value;
+   window.renderButton=()=>{
+    const btn=document.createElement('button');
+    btn.dataset.testid='chat-send';btn.title='gönder';
+    btn.onclick=()=>window.sent=input.value;
+    document.querySelector('[data-livebar]').append(btn);
+   };
+  });
+ });
  assert.equal(await run('fill'),'ready');
+ assert.equal(await mock.evaluate(()=>window.typed),letters);
  assert.equal(await run('fill'),'draft');
+ assert.equal(await run('send'),'waiting');
+ await mock.evaluate(()=>window.renderButton());
  assert.equal(await run('send'),'clicked');
- assert(await mock.evaluate(()=>window.sent));
+ assert.equal(await mock.evaluate(()=>window.sent),letters);
+ assert.equal(await mock.inputValue('[data-testid=dm-input] textarea'),'');
+ await mock.evaluate(()=>{
+  document.querySelector('[data-livebar]').remove();
+  window.badges=[];
+  window.chrome.webview={postMessage:msg=>window.badges.push(JSON.parse(msg))};
+ });
+ assert.equal(await run('fill'),'field');
+ await mock.evaluate(fs.readFileSync(path.join(__dirname,'../app/LumniBadges.js'),'utf8'));
+ await mock.evaluate(()=>{
+  document.body.insertAdjacentHTML('beforeend','<div data-feed-channel="a" data-mesaj-id="42"><span data-mod-etiketi></span></div><div data-konusma-mesaj="47"><span data-mod-etiketi></span></div>');
+ });
+ await mock.waitForFunction(()=>window.badges.length===1);
+ assert.deepEqual(await mock.evaluate(()=>window.badges[0].ids),['42']);
  await mock.goto('https://app.lumni.live/dm/1');
  assert.equal(await run('fill'),'room');
+ console.log('Lumni dynamic send, private chat exclusion, badge observer and Turkish input OK');
  await mock.close();
  const [studio,obs,desk]=await Promise.all([ctx.newPage(),ctx.newPage(),ctx.newPage()]);
  for(const p of [studio,obs,desk]){
@@ -66,6 +97,12 @@ let browser,server;
  cmd({type:'lumni',rows:[{id:'1',kind:'chat',user:'Eylül',text:'Bugün hangi haritada oynuyoruz?',level:12}]});
  send('2','Selim','@Eylül bir tur daha oynayalım!');
  await obs.waitForSelector('.row');
+ cmd({type:'lumni-badges',ids:['1']});
+ await obs.waitForSelector('.admin-name .admin-mark');
+ assert.equal(await obs.locator('.admin-mark').count(),1);
+ assert.equal(await obs.locator('.admin-name .name').innerText(),'Eylül');
+ assert(await obs.evaluate(()=>document.querySelector('.admin-mark').getBoundingClientRect().left>=document.querySelector('.admin-name .name').getBoundingClientRect().right));
+ await desk.waitForSelector('.admin-mark');
  assert.equal(await obs.locator('.row .label').first().innerText(),'★ 12');
  cmd({type:'highlight',id:'1'});
  await obs.waitForSelector('.pin-label');
@@ -75,6 +112,19 @@ let browser,server;
  assert.equal(await obs.locator('.avatar').first().evaluate(n=>n.offsetWidth),56);
  assert.equal(await obs.locator('.name').first().evaluate(n=>getComputedStyle(n).fontSize),'24px');
  assert.equal(await obs.locator('.row').first().getAttribute('data-enter'),'drop');
+ send('tr','Çağrı',letters);
+ await obs.getByText(letters,{exact:true}).waitFor();
+ await desk.getByText(letters,{exact:true}).waitFor();
+ if(process.env.ORTAK_DOCS){
+  await obs.bringToFront();
+  await obs.waitForTimeout(400);
+  const rect=await obs.locator('#stream .row').first().boundingBox();
+  const bottom=await obs.locator('#stream .row').last().boundingBox();
+  const top=Math.max(0,Math.floor(rect.y)-12);
+  await obs.screenshot({path:path.join(__dirname,'../docs/rozet.png'),clip:{x:0,y:top,width:460,height:Math.ceil(bottom.y+bottom.height)-top+10},omitBackground:true});
+ }
+ cmd({type:'lumni',rows:[{kind:'delete',id:'tr'}]});
+ await desk.getByText(letters,{exact:true}).waitFor({state:'detached'});
  await studio.click('#tabPanel');
  assert.equal(await studio.inputValue('#avatarSize'),'44');
  assert.equal(await studio.inputValue('#nameSize'),'17');

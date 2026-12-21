@@ -20,4 +20,9 @@ if($frame.Invoke($null,@(1,$json.Replace('channelflow','dm-thread'),$false)).Row
 $deletion='[null,"2","realtime:channelflow:1","broadcast",{"payload":{"event":"message_deleted","payload":{"message_id":"54"}}}]'
 $deleted=$frame.Invoke($null,@(1,$deletion,$false)).Rows
 if($deleted.Count -ne 1 -or $deleted[0].kind -ne 'delete' -or $deleted[0].id -ne '54'){throw 'Deletion event not recognized'}
+foreach($field in @('"role":"admin"','"role":5','"is_admin":true','"is_moderator":true')){
+    $admin=$json.Replace('"id":54',('"id":54,'+$field))
+    if(!$frame.Invoke($null,@(1,$admin,$false)).Rows[0].mod){throw "Admin marker missing $field"}
+}
+if($rows[0].mod){throw 'Regular user was marked as admin'}
 Write-Output 'OK: Lumni pin, unpin, replies, gifts, private event exclusion.'
