@@ -1,3 +1,7 @@
+body.obs.cover #stream{opacity:0}
+#projected{position:fixed;inset:0;width:100%;height:100%;object-fit:contain;pointer-events:none;z-index:1000}
+#projected[hidden]{display:none}
+.selectable .media-img{cursor:zoom-in}
 body.obs { margin:0;overflow:hidden;background:transparent!important;width:100vw;height:100vh }
 .obs .stream {position:absolute;inset:0}
 .stream,.stream * {box-sizing:border-box}

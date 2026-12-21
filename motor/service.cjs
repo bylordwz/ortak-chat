@@ -160,7 +160,25 @@ function send(res, packet) {
 let mobile;
 
 // Only the local producer view sees the queue. Keep source rows server-side.
-let recent=[], lineup=[];
+let recent=[], lineup=[], projection=null;
+function projectionState(){
+  return projection?{id:projection.id,platform:projection.platform,media:projection.media}:null;
+}
+function project(row){
+  if(row&&(!validMediaUrl(row.media)||(row.media.startsWith('/media/')&&!mediaStore.has(row.media.slice(7)))))return false;
+  projection=row;
+  const event={type:'projection',value:projectionState()};
+  native(event);
+  const data=JSON.stringify(event);
+  for(const res of clients.keys())send(res,data);
+  return true;
+}
+function selectProjection(cmd){
+  if(cmd.action==='stop')return project(null);
+  const row=[highlighted,...lineup,...recent].find(r=>r&&(cmd.key?
+    summary(r).key===cmd.key:r.id===cmd.id&&r.platform===cmd.platform&&r.media===cmd.media));
+  return !!row&&project(row);
+}
 const deskIds=new WeakMap();
 function summary(row){
   if(!row)return null;
@@ -170,14 +188,16 @@ function summary(row){
   return {key:deskIds.get(row),user,platform,kind,text,ts,media};
 }
 function deskState(){
-  return {type:'snapshot',rows:recent.map(summary),queue:lineup.map(summary),pin:summary(highlighted)};
+  return {type:'snapshot',projection:projectionState(),rows:recent.map(summary),queue:lineup.map(summary),pin:summary(highlighted)};
 }
 function deskSend(event){
   const data=JSON.stringify(event);
   for(const [res,mode] of clients)if(mode==='desk')send(res,data);
 }
 function queueChanged(){deskSend({type:'queue',queue:lineup.map(summary)});}
-function manage({action,key}){
+function manage(cmd){
+  const {action,key}=cmd;
+  if(action==='project'||action==='stop')return selectProjection(cmd);
   if(action==='unpin'){
     if(!highlighted||summary(highlighted).key!==key)return false;
     showPin(null);
@@ -262,6 +282,7 @@ function putMedia(key, mime, buf) {
   while (mediaStore.size >= MAX_MEDIA_ITEMS || mediaBytes + buf.length > MAX_MEDIA_BYTES) {
     const oldest = mediaStore.keys().next().value;
     if (!oldest) break;
+    if(projection?.media==='/media/'+oldest)project(null);
     mediaBytes -= mediaStore.get(oldest).buf.length;
     mediaStore.delete(oldest);
   }
@@ -281,7 +302,10 @@ function attachMedia(msgId, mediaUrl, mediaKind) {
   for (const r of history) {
     if (r.id === id) { r.media = media; r.mediaKind = kind; r.mediaPending = false; updatedHistory = true; }
   }
-  if (updatedHistory) broadcast({type:'media', id, media, mediaKind:kind});
+  if(updatedHistory){
+    broadcast({type:'media', id, media, mediaKind:kind});
+    for(const r of history)if(r.id===id&&r.media.startsWith('/media/'))deskSend({type:'preview',row:summary(r)});
+  }
   if(highlighted?.id===id){
     Object.assign(highlighted,{media,mediaKind:kind,mediaPending:false});
     broadcast({type:'highlight',value:highlighted});
@@ -404,7 +428,7 @@ function push(data,pinOnly=false) {
 function removeMessage(platform,id){
   if(!platforms.includes(platform)||typeof id!=='string'||!id)return;
   const hit=r=>r&&r.platform===platform&&r.id===id;
-  const removed=new Set([...recent,...pending,...lineup,highlighted].filter(hit));
+  const removed=new Set([...recent,...pending,...lineup,projection,highlighted].filter(hit));
   if(!removed.size)return;
   for(const r of removed)giftChanges.delete(r);
   for(const [k,v] of combos)if(removed.has(v.row))combos.delete(k);
@@ -413,12 +437,14 @@ function removeMessage(platform,id){
   pending=pending.filter(keep);
   recent=recent.filter(keep);
   lineup=lineup.filter(keep);
+  if(hit(projection))project(null);
   if(hit(highlighted))showPin(null);
   deskSend({type:'remove',keys:[...removed].map(r=>summary(r).key)});
   broadcast({type:'delete',platform,id});
   if(mobile)mobile.publish({type:'reset',value:history});
 }
 function clear() {
+  if(projection)project(null);
   clearTimeout(batchTimer);batchTimer=null;pending=[];history=[];highlighted=null;nativePin=false;giftChanges.clear();combos.clear();
   mediaStore.clear();mediaBytes=0;
   recent=[];lineup=[];
@@ -533,6 +559,7 @@ function update(raw) {
     if (kkChanged) drop.add('kick');
     if (ytChanged) drop.add('youtube');
     if (twChanged) drop.add('twitch');
+    if(projection&&drop.has(projection.platform))project(null);
     if(highlighted&&drop.has(highlighted.platform))showPin(null);
     for(const [key,state] of combos)if(drop.has(state.row.platform))combos.delete(key);
     recent=recent.filter(m=>!drop.has(m.platform));
@@ -549,6 +576,7 @@ function update(raw) {
   emitConfig();
 }
 const assets = {
+  '/gorsel':'obs.html','/gorsel/':'obs.html','/viewer.js':'viewer.js','/viewer.css':'viewer.css',
   '/yonet':'desk.html','/yonet/':'desk.html','/desk.css':'desk.css','/desk.js':'desk.js',
   '/':'studio.html','/obs':'obs.html','/obs/':'obs.html','/studio':'studio.html',
   '/highlight':'highlight.html','/highlight/':'highlight.html','/highlight.js':'highlight.js',
@@ -623,7 +651,7 @@ const server=http.createServer(async(req,res)=>{
     res.write('retry: 1800\n\n');
     clients.set(res,mode);
     if(mode==='desk')send(res,JSON.stringify(deskState()));
-    else send(res,JSON.stringify({type:'init',style:presentation(),rows:history,highlighted,poll:pollPayload(),...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload(),filters:{blockedUsers:settings.blockedUsers,blockedWords:settings.blockedWords}}:{})}));
+    else send(res,JSON.stringify({type:'init',projection:projectionState(),style:presentation(),rows:history,highlighted,poll:pollPayload(),...(mode==='studio'?{panel:settings.panel,state:state(),accounts:accountsPayload(),filters:{blockedUsers:settings.blockedUsers,blockedWords:settings.blockedWords}}:{})}));
     res.on('close',()=>{ clients.delete(res); if(mode==='obs') status(); });
     if(mode==='obs') status();
     return;
@@ -670,6 +698,7 @@ input.on('line',line=>{
   if(line.length>100000)return;
   try {
     const cmd=JSON.parse(line);
+    if(cmd.type==='projection'&&!selectProjection(cmd))native({type:'projection-error'});
     if(cmd.type==='delete')removeMessage(cmd.platform,cmd.id);
     if(cmd.type==='clear') clear();
     if(cmd.type==='highlight') setHighlight(cmd);

@@ -57,6 +57,7 @@
    </Grid>
    <Border x:Name="Footer" Grid.Row="2" Background="#F314191F" Padding="10,5,14,5" CornerRadius="0,0,12,12" MouseLeftButtonDown="Drag">
     <StackPanel>
+     <Button x:Name="StopProjection" Content="Görseli yayından kaldır" Click="RemoveProjection" Visibility="Collapsed" Padding="8,4" Margin="0,0,0,5" Background="#84314B"/>
      <StackPanel x:Name="Composer" Visibility="Collapsed" Margin="0,0,0,7">
       <TextBlock Text="Lumni · Açık yayın odasına, oturumdaki hesabınla yaz" FontSize="11" Foreground="#86F5CD" Margin="0,0,0,4"/>
       <DockPanel>

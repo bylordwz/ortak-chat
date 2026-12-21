@@ -19,7 +19,7 @@ function check(raw){
  return u;
 }
 function find(text){
- for(let raw of text.match(/(?<![\w\/.=])https:\/\/[^\s<>"']+/gi)||[]){
+ for(let raw of text.match(/(?<![\w\/.=])https:\/\/[^\s<>"'\[\]()]+/gi)||[]){
   const u=check(raw.replace(/[.,;!?)\]}]+$/g,''));
   if(u)return u.href;
  }
@@ -63,6 +63,15 @@ function imageOf(html,source){
   if(url&&mediaHost.test(url.hostname)&&source.hostname.endsWith('tenor.com')===url.hostname.endsWith('tenor.com'))return url;
  }
 }
+// Only use a compact variant explicitly published for the same Tenor asset.
+function compactGif(html,original){
+ if(!original||!/^media\d?\.tenor\.com$/.test(original.hostname))return;
+ const id=original.pathname.match(/^\/(?:m\/)?([\w-]{11})[\w-]{5}\/([^/]+\.gif)$/i);
+ if(!id)return;
+ for(const match of html.matchAll(/https:\/\/media\.tenor\.com\/([\w-]{11})AAAAM\/([\w.%+-]+\.gif)/gi)){
+  if(match[1]===id[1]&&match[2]===id[2]&&match[0]!==original.href)return check(match[0]);
+ }
+}
 async function encode(bytes,mime){
  if(!bytes?.length||bytes.length>MAX)return;
  const signature=mime==='image/png'?bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a':
@@ -73,19 +82,54 @@ async function encode(bytes,mime){
  const opt={failOn:'warning',limitInputPixels:12000000};
  const m=await sharp(bytes,opt).metadata();
  const frames=m.pages||1;
- if('image/'+m.format!==mime||frames>100||m.width>5000||m.height>5000||m.width*(m.pageHeight||m.height)*frames>24000000)return;
+ if('image/'+m.format!==mime||frames>180||m.width>5000||m.height>5000||m.width*(m.pageHeight||m.height)*frames>24000000)return;
  const animated=frames>1;
- const job=sharp(bytes,{...opt,animated,limitInputPixels:24000000}).resize({width:animated?360:720,height:animated?280:540,fit:'inside',withoutEnlargement:true}).timeout({seconds:4});
+ let job=sharp(bytes,{...opt,animated,limitInputPixels:24000000}).resize({width:animated?360:720,height:animated?280:540,fit:'inside',withoutEnlargement:true}).timeout({seconds:4});
+ // Keep the entire timeline within the WPF renderer's 64-frame capacity.
+ if(frames>64){
+  const {data,info}=await job.ensureAlpha().raw().toBuffer({resolveWithObject:true});
+  const h=info.height/frames;
+  if(!Number.isInteger(h)||h<1||info.channels!==4)return;
+  const stride=info.width*h*4;
+  const step=Math.ceil(frames/64),delays=[];
+  for(let i=0;i<frames;i+=step){
+   data.copy(data,delays.length*stride,i*stride,(i+1)*stride);
+   let ms=0;
+   for(let j=i;j<Math.min(i+step,frames);j++)ms+=m.delay?.[j]||80;
+   delays.push(Math.min(655350,ms));
+  }
+  const raw={width:info.width,height:h*delays.length,channels:4,pageHeight:h};
+  job=sharp(data.subarray(0,stride*delays.length),{raw}).timeout({seconds:4});
+  const buf=await job.gif({effort:2,delay:delays,loop:m.loop??0}).toBuffer();
+  if(buf.length<=MAX)return {buf,mime:'image/gif',kind:'gif'};
+  return;
+ }
  const buf=await (animated?job.gif({effort:2}):job.png()).toBuffer();
  if(buf.length<=MAX)return {buf,mime:animated?'image/gif':'image/png',kind:animated?'gif':'image'};
 }
 async function load(url,signal){
- let u=check(url);
- for(let i=0;u&&i<4;i++){
-  const {next,bytes,mime}=await read(u,signal);
+ let u=check(url),fallback;
+ for(let i=0;u&&i<5;i++){
+  let response;
+  try{response=await read(u,signal);}
+  catch(error){
+   if(!fallback||signal.aborted)throw error;
+   u=fallback;fallback=null;
+   continue;
+  }
+  const {next,bytes,mime}=response;
   if(next){u=next;continue;}
-  if(mime==='text/html'){u=imageOf(bytes.toString('utf8'),u);continue;}
-  return encode(bytes,mime);
+  if(mime==='text/html'){
+   const html=bytes.toString('utf8');
+   const original=imageOf(html,u);
+   const compact=compactGif(html,original);
+   u=compact||original;
+   fallback=compact?original:null;
+   continue;
+  }
+  const output=await encode(bytes,mime).catch(()=>undefined);
+  if(output||!fallback)return output;
+  u=fallback;fallback=null;
  }
 }
 const jobs=new Map();

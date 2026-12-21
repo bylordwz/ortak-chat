@@ -226,6 +226,15 @@ namespace OrtakChat {
    return bmp;
   }
 
+  internal static async Task<DecodedMedia> LoadLargeAsync(string url){
+   if(!IsAllowedMediaUrl(url))return null;
+   try{
+    var bytes=await DownloadBytesAsync(url,6*1024*1024).ConfigureAwait(false);
+    if(bytes==null)return null;
+    return await DecodeBytesAsync(bytes,1024,768).ConfigureAwait(false);
+   }catch{return null;}
+  }
+
   internal static Task<DecodedMedia> LoadMediaAsync(string url) {
    if (!IsAllowedMediaUrl(url)) return Task.FromResult<DecodedMedia>(null);
    lock (MediaLock) {

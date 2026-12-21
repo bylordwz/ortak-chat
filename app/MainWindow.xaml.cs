@@ -248,16 +248,23 @@ namespace OrtakChat {
         case "status":state=json.ConvertToType<Live>(m["value"]);ShowState();break;
         case "style":look=json.ConvertToType<Look>(m["value"]);break;
         case "panel":panel=json.ConvertToType<PanelLook>(m["value"]);ApplyShell();Redraw();break;
+        case "projection":
+          projected=m["value"] is Dictionary<string,object> currentMedia?currentMedia["media"] as string:"";
+          StopProjection.Visibility=string.IsNullOrEmpty(projected)?Visibility.Collapsed:Visibility.Visible;
+          viewer?.UpdateStatus(projected);
+          break;
+        case "projection-error":viewer?.UpdateStatus(projected,true);break;
         case "delete":
           var deletedId=m["id"] as string;
           var deletedPlatform=m["platform"] as string;
+          if(viewer?.Message.id==deletedId&&viewer?.Message.platform==deletedPlatform)viewer?.Close();
           rows.RemoveAll(r=>r.id==deletedId&&r.platform==deletedPlatform);
           foreach(var card in Chat.Children.OfType<Border>().ToList()){
             if(card.Tag is CardTag entry&&entry.Row.id==deletedId&&entry.Row.platform==deletedPlatform)
               AnimateCard(card,true);
           }
           break;
-        case "clear":rows.Clear();pinnedRow=null;try{tts?.SpeakAsyncCancelAll();ttsQueued=0;}catch{}Redraw();break;
+        case "clear":viewer?.Close();rows.Clear();pinnedRow=null;try{tts?.SpeakAsyncCancelAll();ttsQueued=0;}catch{}Redraw();break;
         case "highlight":
           var hObj=m.ContainsKey("value")?m["value"] as Dictionary<string,object>:null;
           pinnedRow=hObj==null?null:json.ConvertToType<ChatRow>(hObj);
@@ -308,7 +315,7 @@ namespace OrtakChat {
         case "rows":
           bool reset=(string)m["type"]=="reset";
           var incoming=json.ConvertToType<ChatRow[]>(m["value"]);
-          if(reset)rows.Clear();
+          if(reset){viewer?.Close();rows.Clear();}
           else MaybeSpeak(incoming);
           rows.AddRange(incoming);
           if(rows.Count>50)rows.RemoveRange(0,rows.Count-50);
@@ -383,7 +390,18 @@ namespace OrtakChat {
     avatarBox.Child=null;
     avatarBox.Background=new ImageBrush(bmp){Stretch=Stretch.UniformToFill};
   }
-  async void LoadCardMedia(Border holder,string rawUrl){
+  MediaViewer viewer;
+  string projected="";
+  void RemoveProjection(object sender,RoutedEventArgs e)=>Send(new{type="projection",action="stop"});
+  void OpenMedia(ChatRow row,DecodedMedia media,string url){
+    viewer?.Close();
+    var window=new MediaViewer(this,row,media,url);
+    viewer=window;
+    window.Closed+=(s,e)=>{if(viewer==window)viewer=null;};
+    window.UpdateStatus(projected);
+    window.Show();
+  }
+  async void LoadCardMedia(Border holder,string rawUrl,ChatRow row){
     var fullUrl=ResolveMediaUrl(rawUrl);
     if(string.IsNullOrEmpty(fullUrl))return;
     var decoded=await MediaLoader.LoadMediaAsync(fullUrl);
@@ -391,6 +409,9 @@ namespace OrtakChat {
     var img=new Image{MaxWidth=250,MaxHeight=164,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Left};
     RenderOptions.SetBitmapScalingMode(img,BitmapScalingMode.HighQuality);
     MediaLoader.Attach(img,decoded,this);
+    img.Cursor=Cursors.Hand;
+    img.ToolTip="Büyüt ve OBS’ye ver";
+    img.MouseLeftButtonUp+=(s,e)=>{e.Handled=true;OpenMedia(row,decoded,fullUrl);};
     holder.Child=img;
     holder.Visibility=Visibility.Visible;
     Scroll.ScrollToEnd();
@@ -400,7 +421,7 @@ namespace OrtakChat {
     foreach(UIElement child in Chat.Children){
       if(child is Border card && card.Tag is CardTag info && info.Row.id==msgId&&(platform==null||info.Row.platform==platform)){
         if(string.IsNullOrEmpty(rawUrl)){info.MediaHolder.Child=null;info.MediaHolder.Visibility=Visibility.Collapsed;}
-        else LoadCardMedia(info.MediaHolder,rawUrl);
+        else LoadCardMedia(info.MediaHolder,rawUrl,info.Row);
       }
     }
   }
@@ -588,7 +609,7 @@ namespace OrtakChat {
     };
     if(panel.media){
       if(!string.IsNullOrEmpty(r.media)){
-        LoadCardMedia(mediaHolder,r.media);
+        LoadCardMedia(mediaHolder,r.media,r);
       }else if(r.mediaPending){
         mediaHolder.Child=new TextBlock{
           Text=r.mediaKind=="gif"?"GIF yükleniyor…":"Resim yükleniyor…",

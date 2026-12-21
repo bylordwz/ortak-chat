@@ -297,6 +297,7 @@ function state(s){
 }
 eventSource.onmessage=e=>{
  const m=JSON.parse(e.data);
+ window.viewer?.event(m);
  switch(m.type){
   case 'init':connected=true;accounts=normAccounts(m.accounts);state(m.state);live=m.rows;
     if(m.poll){pollState=m.poll;paintPoll();}

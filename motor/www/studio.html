@@ -5,6 +5,7 @@
 <title>Ortak Chat · Yayın stüdyosu</title>
 <link rel="icon" href="/logo.svg"><link rel="stylesheet" href="/chat.css"><link rel="stylesheet" href="/studio.css">
 <script defer src="/chat.js"></script><script defer src="/studio.js"></script>
+<link rel="stylesheet" href="/viewer.css"><script defer src="/viewer.js"></script>
 </head>
 <body>
 <svg xmlns="http://www.w3.org/2000/svg" class="symbols" aria-hidden="true">
@@ -17,6 +18,7 @@
 </svg>
 <header class="top"><div class="wrap nav"><div class="brand"><img width="36" height="36" alt="" src="/logo.svg">Ortak Chat</div><span class="sep"></span><span class="sub">Yayın stüdyosu</span>
 <div class="right"><div class="status" id="status" role="status">Bağlanıyor</div><button id="pollBtn" type="button">Anket</button><button id="channels"><svg><use href="#link"/></svg>Kanallar</button></div></div></header>
+<button id="stopProjection" hidden>Görseli yayından kaldır</button>
 <main class="wrap panel">
 <section class="demo">
 <div class="heading"><h1><svg><use href="#eye"/></svg>Önizleme</h1><div class="tabs"><button class="active" id="sample">Örnek</button><button id="real">Canlı</button></div></div>
@@ -97,7 +99,7 @@
 <label for="height">Yükseklik <input type="number" id="height" inputmode="numeric" min="80" max="2160" step="1" value="720"></label>
 <span>px</span></div>
 <div class="address"><input id="url" readonly aria-label="OBS adresi"><button id="copyURL" class="primary"><svg><use href="#copy"/></svg><span>URL’yi kopyala</span></button></div>
-<div class="extra-urls"><span class="extra-lbl">Ek OBS kaynakları</span><button type="button" class="chip" data-url="http://localhost:4850/obs?gifts=0">Hediyesiz sohbet</button><button type="button" class="chip" data-url="http://localhost:4850/obs?layout=bar">Yatay şerit (?layout=bar)</button><button type="button" class="chip" data-url="http://localhost:4850/highlight">Mesaj Vurgula (/highlight)</button><button type="button" class="chip" data-url="http://localhost:4850/alert">Uyarı Kutusu (/alert)</button><button type="button" class="chip" data-url="http://localhost:4850/poll">Canlı Anket (/poll)</button></div>
+<div class="extra-urls"><span class="extra-lbl">Ek OBS kaynakları</span><button type="button" class="chip" data-url="http://localhost:4850/gorsel">Sadece görsel</button><button type="button" class="chip" data-url="http://localhost:4850/obs?gifts=0">Hediyesiz sohbet</button><button type="button" class="chip" data-url="http://localhost:4850/obs?layout=bar">Yatay şerit (?layout=bar)</button><button type="button" class="chip" data-url="http://localhost:4850/highlight">Mesaj Vurgula (/highlight)</button><button type="button" class="chip" data-url="http://localhost:4850/alert">Uyarı Kutusu (/alert)</button><button type="button" class="chip" data-url="http://localhost:4850/poll">Canlı Anket (/poll)</button></div>
 </section>
 </main>
 <dialog id="dialog">

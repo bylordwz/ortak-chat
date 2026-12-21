@@ -6,7 +6,28 @@ Lumni, TikTok, Kick, YouTube ve Twitch yayınlarındaki sohbeti tek bir Windows 
 
 [Windows ve Android sürümlerini indir](https://github.com/bylordwz/ortak-chat/releases/latest)
 
-## Windows 2.11.0
+## Windows 2.11.1
+
+### Görsel önizleme ve OBS
+
+Görseli büyütmek için Windows panelinde, Sohbeti yönet ekranında veya
+stüdyonun Canlı sekmesinde resme ya da GIF'e tıkla. Fare tekerleği veya
++/− düğmeleriyle yakınlaştır. Sürükleyerek gezin. Yüzde düğmesi görüntüyü
+pencereye sığdırır.
+
+OBS’ye ver düğmesi seçtiğin görselin tamamını sohbet alanında gösterir.
+Yakınlaştırma sadece önizlemeyi değiştirir. Pencereyi kapatsan bile
+görsel yayında kalır. Yayından kaldır düğmesiyle sohbete dön.
+
+Görseli OBS’de ayrı konumlandırmak için iki tarayıcı kaynağı kullan.
+- Sohbet için http://localhost:4850/obs?spot=0
+- Sadece seçilen görsel için http://localhost:4850/gorsel
+
+Tek kaynak kullanıyorsan mevcut /obs adresi yeterli. GIF ve resimler
+seçeneğini açık tut. Platform filtresi seçiliyse /obs sadece o platforma
+ait görseli gösterir. /gorsel kaynağı seçilen görseli bağımsız gösterir.
+
+### Görünüm ve medya
 
 OBS ve tema → Görünüm bölümünde profil, isim ve mesaj boyutlarını
 ayrı ayarla. Profil ve isim kaydırıcılarını en sola götürünce tema
@@ -45,7 +66,7 @@ durur. Gönderim sonucunu Lumni üzerinden kontrol et.
 
 ## Windows ve OBS
 
-1. **OrtakChat-2.11.0-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
+1. **OrtakChat-2.11.1-Windows-x64.zip** dosyasının tamamını bir klasöre çıkar.
 2. **OrtakChat.exe** dosyasını çalıştır. Lumni düğmesinden kendi yayın odanı aç. TikTok, Kick, YouTube ve Twitch için **OBS ve tema → Kanallar** bölümünü kullan.
 3. OBS’de **Kaynaklar → + → Tarayıcı** üzerinden yeni bir kaynak oluştur. Yerel dosya seçeneği kapalıyken `http://localhost:4850/obs` adresini gir. Başlangıç için 460 × 720 piksel uygundur.
 

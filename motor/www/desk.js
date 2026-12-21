@@ -44,6 +44,9 @@ function copy(row){
   const image=element('img','');
   image.alt='Görsel önizlemesi';image.loading='lazy';
   image.onerror=()=>image.remove();
+  image.tabIndex=0;image.title='Büyüt ve OBS’ye ver';
+  image.onclick=()=>window.viewer.open(row);
+  image.onkeydown=e=>{if(e.key==='Enter')window.viewer.open(row);};
   image.src=row.media;
   card.append(image);
  }
@@ -131,6 +134,7 @@ $('view').onclick=()=>{$('view').setAttribute('aria-pressed',document.body.class
 stream.onerror=()=>{online=false;controls();};
 stream.onmessage=({data})=>{
  const m=JSON.parse(data);
+ window.viewer?.event(m);
  switch(m.type){
   case 'snapshot':
    online=true;paused=null;unread=0;rows=m.rows;queue=m.queue;pin=m.pin;
